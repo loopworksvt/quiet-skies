@@ -1,0 +1,1159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Skies</title><link rel="icon" href="favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="description" content="See where planes fly over the lower 48 states and southern Canada, and where the skies are quiet: a week of recorded flights on one map."><meta property="og:type" content="website"><meta property="og:site_name" content="Quiet Skies"><meta property="og:title" content="Quiet Skies"><meta property="og:description" content="See where planes fly over the lower 48 states and southern Canada, and where the skies are quiet: a week of recorded flights on one map."><meta property="og:url" content="https://loopworksvt.github.io/quiet-skies/"><meta property="og:image" content="https://loopworksvt.github.io/quiet-skies/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Map of Vermont with flight paths in red and the quietest areas in pale green"><meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--bg:#0f1411;--panel:#1a211d;--text:#e8ece8;--muted:#9aa89e;--line:#323b35;--accent:#7cc795;--on:#2f6b45;--pw:300px;--strip:30px}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.wrap{flex:1;display:flex;min-height:0;position:relative;overflow:clip}
+#main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.place{font-weight:700;font-size:1rem;height:1.35rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pin{font-size:.76rem;color:var(--muted);white-space:nowrap}.pin.on{color:#ff7ab8;font-weight:700}.frow{display:flex;justify-content:space-between;gap:0 8px;align-items:baseline;height:1.2rem;overflow:hidden}#coord{white-space:nowrap}#dq{height:1.2em;margin:2px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv{font-size:1.25rem;font-weight:700;line-height:1.2;height:1.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.tv small{font-size:.78rem;font-weight:400;color:var(--muted)}
+.tw{height:1.3em;font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ts{font-size:.78rem;color:var(--muted);height:2.7em;overflow:hidden}
+#mapArea{flex:1;min-height:0;min-width:0;position:relative}#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#status{position:absolute;left:12px;top:56px;background:rgba(15,20,17,.85);padding:6px 10px;border-radius:8px;font-size:.85rem;color:var(--muted);z-index:3}
+/* Two panels slide over the map (the map never resizes, so nothing is redrawn): Controls on the left, Stats on the right.
+   Each opens from a small button in its corner; the button hides while its panel is open. */
+.rb{position:absolute;top:10px;z-index:6;display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(26,33,29,.94);color:var(--text);border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit;font-size:.85rem;box-shadow:0 2px 8px rgba(0,0,0,.4)}#rbL{left:10px}#rbR{right:10px}
+.rb svg{width:16px;height:16px;flex:none}.rb:hover{border-color:var(--accent)}.rb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.rb.open{display:none}
+.panel{position:absolute;top:0;bottom:var(--strip);width:var(--pw);background:var(--panel);padding:8px 12px 12px;overflow:auto;display:flex;flex-direction:column;z-index:8;visibility:hidden;transition:transform .17s ease-in,visibility 0s .17s}.panel>*{flex:none}
+#pL{left:0;border-right:1px solid var(--line);transform:translateX(-102%)}#pR{right:0;border-left:1px solid var(--line);transform:translateX(102%)}
+#pL.open,#pR.open{transform:none;visibility:visible;box-shadow:0 0 18px rgba(0,0,0,.45);transition:transform .24s cubic-bezier(.2,.7,.2,1)}
+#nav,#toast,#status{transition:transform .24s cubic-bezier(.2,.7,.2,1)}body.pl #toast,body.pl #status{transform:translateX(var(--pw))}body.pr #nav{transform:translateX(calc(0px - var(--pw)))}
+@media(prefers-reduced-motion:reduce){.panel,#pL.open,#pR.open,#nav,#toast,#status{transition:none}}
+/* the whole title bar is one button that closes its panel, like the card titles below it */
+.ph{display:flex;align-items:center;gap:8px;position:sticky;top:-8px;width:100%;min-height:38px;background:var(--panel);border:0;border-radius:7px;padding:4px 9px;z-index:2;text-align:left;transition:background-color .12s}.ph strong{font-size:.9rem}.ph svg{width:16px;height:16px;flex:none}.ph .xx{margin-left:auto;color:var(--muted)}.ph:hover{background:#222d27;color:#fff}.ph:hover .xx{color:var(--accent)}.ph:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+h2{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:9px 0 3px}
+h3{font-size:.74rem;margin:8px 0 2px;color:var(--accent);border-top:1px solid var(--line);padding-top:6px}
+label{display:flex;gap:8px;margin:2px 0;align-items:center}
+/* large ticks: an empty dark box when off, a bright green one with a dark tick when on; the whole row is the target */
+input[type=checkbox],input[type=radio]{appearance:none;-webkit-appearance:none;flex:none;width:16px;height:16px;margin:0;border:1.5px solid #a9b6ad;background:#0b0f0c center/100% no-repeat;cursor:pointer}input[type=checkbox]{border-radius:4px}input[type=radio]{border-radius:50%}
+input[type=checkbox]:checked{border-color:#5fe08d;background-color:#5fe08d;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='%23071009' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}input[type=radio]:checked{border-color:#5fe08d;background:radial-gradient(circle,#5fe08d 0 45%,#0b0f0c 50%)}
+label:hover>input[type=checkbox]:not(:checked),label:hover>input[type=radio]:not(:checked){border-color:#fff}input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px solid #fff;outline-offset:2px}
+label:has(>input[type=checkbox]),label:has(>input[type=radio]){min-height:26px;cursor:pointer}@media(pointer:coarse){input[type=checkbox],input[type=radio]{width:24px;height:24px}label:has(>input[type=checkbox]),label:has(>input[type=radio]){min-height:44px}}.muted{color:var(--muted);font-size:.78rem}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}.two{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+.folds{margin:2px 0 4px;padding-left:11px}.folds .in label{font-size:.78rem}.folds [data-acc=altitude] label{white-space:nowrap}.folds>.fold{margin:0}.folds>.fold+.fold{border-top:1px solid var(--line)}.folds>.fold>summary{color:#c3ccc5;margin:0;cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;padding:6px 0;font-size:.78rem;font-weight:400;border-radius:5px}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:none}.fold>summary::before{content:'\25BE';color:var(--muted);transition:transform .12s;flex:none}.fold:not([open])>summary::before{transform:rotate(-90deg)}.fold[open]>summary{color:var(--text)}
+.fold>summary .sum{flex:1;min-width:0;text-align:right;color:var(--muted);font-weight:400;font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold[open]>summary .sum,.fold:not([open])>summary .hint{display:none}
+.fold>summary .hint{font-weight:400}.fold>summary:hover .sum{color:var(--text)}.fold>summary:focus-visible{outline:2px solid var(--accent)}.fold>.in{padding:0 0 10px}.lay .fline{margin:8px 0 6px;padding-top:8px;border-top:1px solid var(--line)}
+#days{grid-auto-flow:column}#pL .an{align-items:center}.when{margin-right:auto;font-size:.8rem;font-weight:600}.whenrow{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}#ovWhere{height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ovDirs{height:6em;overflow:hidden}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin-top:10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:7px 0}.duo>div{min-width:0}.duo h3{margin:0;padding:0;border:0}.duo .ts{height:2.8em;line-height:1.35;overflow:hidden;white-space:normal}
+.lay>label{white-space:nowrap}.lay>label .one{margin-left:auto;font-size:.74rem}
+@media(pointer:coarse){.folds>.fold>summary{min-height:44px;align-items:center}}
+.hours{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;user-select:none}
+.h{border:1px solid var(--line);border-radius:5px;text-align:center;padding:5px 0;cursor:pointer;background:var(--bg);font-size:.72rem;font-weight:600}.h.on{background:var(--on);border-color:var(--accent)}
+.pre{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.pre button.on{background:var(--on);border-color:var(--accent)}.hpre{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:8px}.hpre button.on{background:var(--on);border-color:var(--accent)}
+#dcCard .dch{display:flex;justify-content:space-between;align-items:baseline;margin-top:5px}#dcCard .dch b{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}#dcCard #dcNote{font-size:.7rem;line-height:1.3;height:7.8em;overflow:hidden}#dcWhere{height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dcBars{min-height:calc(var(--nd,8)*19px)}
+.card{border:1px solid var(--line);border-radius:8px;margin-top:8px}.card>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;padding:6px 9px;font-weight:600;font-size:.82rem;color:var(--text)}.card>summary::-webkit-details-marker{display:none}.card>summary::after{content:'\25BE';margin-left:auto;color:var(--muted);transition:transform .12s}.card:not([open])>summary::after{transform:rotate(-90deg)}.card>summary{border-radius:7px;transition:background-color .12s,color .12s}.card>summary:hover{background:rgba(124,199,149,.09);color:#fff}.card>summary:hover::after{color:var(--accent)}.card>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* quiet All / None links at the top of the list cards */
+.an{display:flex;justify-content:flex-end;gap:5px;color:var(--muted);font-size:.74rem}.an button{border:0;background:none;color:var(--muted);font-size:.74rem;padding:3px 4px;border-radius:5px}.an button:hover{color:var(--accent);text-decoration:underline}.an button:focus-visible{outline:2px solid var(--accent)}
+@media(pointer:coarse){.an button{padding:9px 10px}}
+.row{display:flex;align-items:center}.row label{flex:1;min-width:0}.only{border:0;background:none;color:var(--muted);font-size:.74rem;padding:3px 4px;border-radius:5px}.only:hover{color:var(--accent);text-decoration:underline}.only:focus-visible{outline:2px solid var(--accent)}@media(pointer:coarse){.only{padding:9px 10px}}
+/* a filter that cannot be emptied, or one that hides every flight */
+.need{border-left:3px solid #ffb347;color:#ffb347;font-size:.78rem;padding:2px 0 2px 8px;margin:6px 0 4px}.need[hidden]{display:none}.need p{margin:0}.need p+p{margin-top:7px}.need button{display:block;margin-top:5px;border-color:#ffb347;padding:4px 10px}.need button:hover{background:#2c2618}@media(pointer:coarse){.need button{padding:10px 14px}}
+#aboutmap a{color:var(--accent)}
+/* touch screens: a crosshair in the middle of the visible map while Stats is open; Stats has the numbers for the spot under it */
+#aim{position:absolute;left:0;top:0;width:0;height:0;z-index:5;pointer-events:none}#aim[hidden]{display:none}#aim>svg{position:absolute;left:-24px;top:-24px;width:48px;height:48px}
+.stg+.stg{margin-top:10px}.stt{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:2px 0 4px}
+.fld+.fld{margin-top:12px}.fl{margin-bottom:5px}.fld .seg{margin-top:0}.seg{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg label{margin:0;justify-content:center;padding:5px 0;cursor:pointer;font-size:.76rem;background:var(--bg)}.seg label+label{border-left:1px solid var(--line)}.seg label:hover{color:#fff}.seg input{position:absolute;opacity:0;pointer-events:none}.seg label:has(input:checked){background:var(--on);color:#fff}.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.lay>label{padding:4px 0;margin:0}.lay>label+label,.lay>.sub+label,.lay>.need+label{border-top:1px solid var(--line)}.lay>.sub{margin:0 0 8px 24px}.lay .sub .seg{margin-top:2px}.lay [hidden]{display:none}.lay .sub p{margin:6px 0 0}.qkey{display:flex;flex-direction:column-reverse;gap:4px;margin:6px 0 8px;font-size:.8rem}.qkey span{display:flex;align-items:center;gap:6px}.qkey i{width:34px;height:14px;border-radius:2px;flex:none}.qkey i.ln{height:2px}input[type=range]{accent-color:var(--accent)}
+.nf{display:flex;flex-direction:column;gap:10px}.nf>label{display:block;margin:0}.nf>label input[type=range]{display:block;margin-top:6px}.nf select{margin:0}.card>summary .muted{font-weight:400}.card>summary .sum{flex:1;min-width:0;text-align:right;color:var(--muted);font-weight:400;font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card[open]>summary .sum{display:none}.card:not([open])>summary .hint{display:none}.card>summary:hover .sum{color:var(--text)}.card>.in{padding:0 9px 8px}
+.dcr{height:17px;display:grid;grid-template-columns:112px 1fr 38px;gap:6px;align-items:center;margin:2px 0;font-size:.76rem}.dcr.off{opacity:.4}.dcr .bar{height:11px;background:var(--bg);border-radius:3px;overflow:hidden}.dcr .bar i{display:block;height:100%;background:var(--accent)}.dcr.we .bar i{background:#ffb347}.dcr b{text-align:right;font-variant-numeric:tabular-nums}
+button{font:inherit;font-size:.76rem;padding:2px 8px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:7px;cursor:pointer}
+input[type=range]{width:100%;margin:2px 0}input[type=search]{width:100%;padding:3px 7px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:6px;font:inherit;margin:3px 0}
+#dsPick{margin:0 0 10px}#dsPick label{display:block;color:var(--muted);font-size:.8rem}#dsPick select{margin-top:3px;font-size:.85rem}
+select{width:100%;font:inherit;padding:3px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px}
+.list{height:160px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+
+.box{border:1px solid var(--line);border-radius:8px;padding:2px 9px 6px;margin-top:8px}.box h2{margin-top:5px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--accent);font-size:.78rem}details p{margin:5px 0}
+#loadbar{display:none;position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;max-width:90%;background:rgba(26,33,29,.96);border:1px solid var(--accent);border-radius:8px;padding:7px 14px;font-size:.85rem;box-shadow:0 4px 14px rgba(0,0,0,.5)}#loadbar.on{display:block}#loadbar.err{border-color:#ffb347;color:#ffb347}
+/* regions that are not loaded: name and Load, over the map and under everything else */
+#regs{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3}
+#regs button{position:absolute;left:0;top:0;pointer-events:auto;touch-action:none;background:none;border:0;padding:8px 10px;font:inherit;font-size:.82rem;line-height:1.35;color:#dfe6e0;text-align:center;cursor:pointer;white-space:nowrap;border-radius:8px;text-shadow:0 0 4px #0b0f0c,0 0 4px #0b0f0c}
+#regs b{display:block;font-size:.95rem;font-weight:600;color:#fff}#regs span{color:var(--accent);text-decoration:underline;text-underline-offset:3px}#regs button:hover{background:rgba(26,33,29,.9)}#regs button:focus-visible{outline:2px solid var(--accent)}#regs .busy span{color:var(--muted);text-decoration:none}#regs [hidden]{display:none}
+.mem{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:10px 10px 4px;font-size:.78rem}
+#nav{position:absolute;right:12px;bottom:calc(var(--strip) + 12px);display:grid;grid-template-columns:repeat(6,20px);grid-auto-rows:45px;gap:5px;z-index:7}#nav svg{width:20px;height:20px}#nav button{grid-column:span 2;padding:0;background:rgba(26,33,29,.92);font-size:1.4rem;border-radius:9px;display:flex;align-items:center;justify-content:center}#nav button:hover{border-color:var(--accent)}#nav #navDown{grid-column:3/span 2}#nav #chSel{grid-column:1/span 2}#nav #chSel svg{width:26px;height:26px}#nav #navLoc,#nav #chSnap{grid-column:5/span 2}#nav #chSnap svg{width:23px;height:23px}#nav #chSel.on{background:var(--on);border-color:var(--accent);color:#fff}#nav [hidden]{display:none}
+#hint{position:absolute;left:50%;bottom:calc(var(--strip) + 16px);transform:translateX(-50%);z-index:4;background:rgba(15,20,17,.92);border:1px solid #b9a542;border-radius:8px;padding:6px 12px;font-size:.82rem;white-space:nowrap}#hint[hidden]{display:none}
+/* the flight block: always there and always the same height, so the statistics below it never jump; its details open under it */
+:is(#fblock,#lblock){position:relative;height:132px;overflow:hidden;border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-top:4px;background:var(--bg)}:is(#fblock,#lblock).sel{border-color:#b9a542;position:sticky;top:30px;z-index:2;box-shadow:0 6px 14px rgba(0,0,0,.45)}
+/* Flights over this spot (2026-12-20) */
+.ovrow{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}.ovrow .pre{margin-top:0}.ovrow .pre button.on{background:var(--on);border-color:var(--accent)}
+.ovstep{display:flex;align-items:center;gap:4px}.ovstep button{width:30px;padding:3px 0}.ovh{min-width:92px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}#ovAll.on{background:var(--on);border-color:var(--accent)}
+.ovhead{display:flex;align-items:center;gap:10px;margin-top:8px}#ovRose{width:104px;height:104px;flex:none}#ovDirs{font-size:.76rem;line-height:1.5}
+#ovList{margin-top:8px;border-top:1px solid var(--line)}.ovt{border-bottom:1px solid var(--line);margin:0}.ovt>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:1px 8px;padding:6px 2px;color:var(--text);font-size:.8rem}.ovt>summary::-webkit-details-mark{display:none}
+.ovt>summary .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ovt>summary .ct{font-weight:700;font-variant-numeric:tabular-nums}.ovt>summary .sub{grid-column:1/3;color:var(--muted);font-size:.74rem;display:flex;gap:4px 8px;flex-wrap:wrap}.ovt[open]>summary{background:#0f141199}
+.ovth{display:flex;gap:9px;align-items:center;padding:6px 2px 7px 10px;border-top:1px dashed #323b3588}.ovth img{width:112px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex:none}.ovth .np{width:112px;height:60px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.74rem;flex:none}.ovth .cap{font-size:.76rem;line-height:1.4;min-width:0}
+.ovf{display:grid;grid-template-columns:66px 30px 1fr;gap:2px 6px;align-items:start;padding:5px 2px 5px 10px;font-size:.76rem;border-top:1px dashed #323b3588;cursor:pointer}.ovf:hover,.ovf:focus-visible{background:#2f6b4533}.ovf.cur{background:#b9a54233;outline:1px solid #b9a542;outline-offset:-1px}.ovf .ar{text-align:center;line-height:1.2}.ovf .ar b{font-size:.95rem}.ovf .w{min-width:0;overflow-wrap:anywhere}
+.same{font-size:.72rem;color:#0f1411;background:#b9a542;border-radius:4px;padding:1px 6px;margin-left:4px;white-space:nowrap}.ovnote{margin-top:8px;font-size:.74rem}#ovMore{margin-top:6px}
+:is(#fblock,#lblock) .fh{height:20px;font-size:.74rem;color:var(--muted)}:is(#fblock,#lblock).sel .fh{color:#ffe14d}
+:is(#fblock,#lblock) .fm{height:70px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:.8rem;padding:0 14px}
+:is(#fblock,#lblock) .fg{display:grid;grid-template-columns:92px 1fr;gap:10px;height:72px}:is(#fblock,#lblock) .ph2{width:92px;height:70px;object-fit:cover;border-radius:6px;background:var(--panel);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.68rem;text-align:center}:is(#fblock,#lblock) .phw{position:relative}
+:is(#fblock,#lblock) .ft{min-width:0;font-size:.78rem;line-height:1.36}:is(#fblock,#lblock) .ft div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(#fblock,#lblock) .ft .fn{font-weight:700;font-size:.86rem}
+.phi{position:absolute;right:3px;bottom:5px;width:18px;height:18px;border-radius:50%;background:rgba(26,33,29,.9);color:var(--muted);font-size:.66rem;padding:0}
+:is(#fblock,#lblock) .fMore{margin-top:2px;border:0;background:none;color:var(--accent);padding:2px 0}:is(#fblock,#lblock) .fMore:hover{text-decoration:underline}
+:is(#fblock,#lblock) .x{position:absolute;right:4px;top:3px;width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;background:none;border-color:transparent}:is(#fblock,#lblock) .x:hover{border-color:var(--accent)}:is(#fblock,#lblock) .x svg{width:12px;height:12px}
+@media(pointer:coarse){:is(#fblock,#lblock){height:144px}:is(#fblock,#lblock) .x{width:44px;height:44px;right:0;top:0}:is(#fblock,#lblock).sel{top:36px}:is(#fblock,#lblock) .fMore{padding:8px 12px 8px 0}.ph{min-height:44px}}
+:is(#fdet,#ldet){border:1px solid var(--line);border-radius:8px;margin-top:4px;padding:2px 12px 6px;font-size:.8rem}:is(#fdet,#ldet)[hidden]{display:none}:is(#fdet,#ldet) dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}:is(#fdet,#ldet) dt{color:var(--muted)}:is(#fdet,#ldet) dd{margin:0;word-break:break-word}:is(#fdet,#ldet) .acc{margin:0 -12px}:is(#fdet,#ldet) .acc+.acc{border-top:1px solid var(--line)}:is(#fdet,#ldet) .acc>button{all:unset;box-sizing:border-box;width:100%;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:600}:is(#fdet,#ldet) .acc>button:hover{background:rgba(255,255,255,.05)}:is(#fdet,#ldet) .acc>button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}:is(#fdet,#ldet) .acc .in{display:none;padding:0 12px 8px}:is(#fdet,#ldet) .acc.open .in{display:block}:is(#fdet,#ldet) .acc .ch{display:inline-block;transition:transform .15s;color:var(--muted);font-style:normal}:is(#fdet,#ldet) .acc.open .ch{transform:rotate(180deg)}:is(#fdet,#ldet) .note{color:var(--muted);font-size:.66rem;margin-top:4px}.mil{display:inline-block;background:#6b3b3b;color:#ffd6d6;border-radius:4px;padding:0 5px;font-size:.7rem}
+/* summary strip: one line along the bottom saying what the map shows; see-through, text solid, settings that differ from the start brighter */
+#strip{position:absolute;left:0;right:0;bottom:0;height:var(--strip);z-index:9;display:flex;align-items:stretch;overflow:hidden;white-space:nowrap;background:rgba(12,17,14,.7);border-top:1px solid rgba(232,236,232,.16);padding:0 6px;letter-spacing:.035em;font-variant-numeric:tabular-nums}body.nostrip{--strip:0px}body.nostrip #strip{display:none}
+#strip button{border:0;background:none;border-radius:0;padding:0 11px;color:#a9b5ac;display:flex;align-items:center;gap:6px;font-size:.74rem;letter-spacing:inherit;position:relative;flex:none}#strip button+button::before{content:'';position:absolute;left:0;top:30%;bottom:30%;width:1px;background:rgba(232,236,232,.18)}#strip button.ch{color:#fff;font-weight:600}#strip button:hover{background:rgba(124,199,149,.14)}#strip button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}#strip i{width:7px;height:7px;border-radius:50%;margin-right:-2px}
+/* switches in the strip: faint green while on, dimmer while off; the map layer words sit close together with no rule between them */
+#strip button.on{background:rgba(124,199,149,.17)}#strip button.on:hover{background:rgba(124,199,149,.26)}#strip button.off{color:#7d8a80}#strip button.w{padding:0 7px}#strip button.w.on{color:#dfe6e0}#strip button.w2{margin-left:2px}#strip button.w2::before{display:none}
+@media(pointer:coarse){:root{--strip:38px}}
+@media(max-width:760px){
+ /* phones: each panel is a sheet that slides up from the bottom, one at a time */
+ .panel{top:auto;bottom:var(--strip);left:0;right:0;width:auto;max-height:64%;border-radius:12px 12px 0 0}#pL,#pR{border:0;border-top:1px solid var(--line);transform:translateY(110%)}#pL.open,#pR.open{transform:none;box-shadow:0 -8px 20px rgba(0,0,0,.5)}
+ body.pl #toast,body.pl #status,body.pr #nav{transform:none}#loadbar{top:56px}#hint{top:56px;bottom:auto}
+ /* the header is the handle (dev Standards/Bottom sheet.md): drag it to any height; a tap still closes */
+ .ph{touch-action:none;cursor:ns-resize;padding-top:14px;position:sticky}.ph::before{content:"";position:absolute;top:5px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
+ .panel.drag{transition:none}
+}
+#fblock[hidden]{display:none}#pR{overflow-anchor:none}#lblock{margin-top:10px}@media(max-width:760px){#fblock.sel{height:72px;padding:6px 8px}#fblock.sel .fh{display:none}#fblock.sel .fg{grid-template-columns:68px 1fr;height:58px;padding-right:38px}#fblock.sel .ph2{width:68px;height:56px}#fblock.sel .ft div:nth-child(4){display:none}#fblock.sel .ft{line-height:1.4}#fblock.sel .fMore{position:absolute;right:0;bottom:0;margin:0;padding:6px 10px;height:30px}#fblock.sel .x{height:40px}}.lhead{margin-top:14px}.lhead h3{margin:0 auto 0 0;padding:0;border:0}</style></head><body>
+<div class="wrap">
+ <div id="main">
+  <div id="mapArea"><canvas id="c"></canvas><div id="status">Loading...</div><div id="loadbar" role="status" aria-live="polite"></div><div id="toast" style="display:none;position:absolute;left:12px;bottom:calc(var(--strip) + 52px);z-index:4;background:rgba(15,20,17,.92);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.8rem;color:#ffb347"></div>
+   <div id="aim" hidden><svg viewBox="0 0 48 48" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M24 3v13M24 32v13M3 24h13M32 24h13" stroke="#0b0f0c" stroke-opacity=".85" stroke-width="6"/><path d="M24 3v13M24 32v13M3 24h13M32 24h13" stroke="#fff" stroke-width="2.4"/></svg></div>
+   <div id="regs"></div>
+   <div id="nav" aria-label="Map controls"><button data-z="-1" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h10"/></svg></button><button data-p="0,1" title="Pan up" aria-label="Pan up"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5-5 5 5"/></svg></button><button data-z="1" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg></button>
+    <button data-p="1,0" title="Pan left" aria-label="Pan left"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l-5 5 5 5"/></svg></button><button id="navHome" title="Fit to ticked regions" aria-label="Fit to ticked regions"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button data-p="-1,0" title="Pan right" aria-label="Pan right"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg></button>
+    <button id="chSel" title="Select a flight" aria-pressed="false" aria-label="Select a flight"><svg viewBox="0 0 20 20" aria-hidden="true"><g transform="translate(9.7 10.3) rotate(45) scale(.95) translate(-11.2 -10.3)"><path d="M11.2 2.2c.7 0 1.1.7 1.1 1.6v3.6l5.7 3.5v1.7l-5.7-1.7v3.4l1.6 1.2v1.3l-2.7-.7-2.7.7v-1.3l1.6-1.2v-3.4l-5.7 1.7v-1.7l5.7-3.5V3.8c0-.9.4-1.6 1.1-1.6z" fill="currentColor"/></g></svg></button><button id="navDown" data-p="0,-1" title="Pan down" aria-label="Pan down"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
+    <button id="navLoc" title="My location" aria-label="My location"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5L10 3l7 6.5M5 8v9h10V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="chSnap" title="Save the map as a picture" aria-label="Photo: save the map as a picture"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5h3l1.5-2h5l1.5 2h3V16H3z"/><circle cx="10" cy="11" r="2.7"/></svg></button></div>
+   <div id="hint" role="status" hidden>Click a flight on the map</div>
+  </div>
+ </div>
+ <section class="panel" id="pL" aria-label="Controls"><button class="ph" data-close="pL" aria-label="Close Controls"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="5" cy="4" r="1.8" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="11" cy="8" r="1.8" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="7" cy="12" r="1.8" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/></svg><strong>Controls</strong><span class="xx" aria-hidden="true">&#10005;</span></button>
+   <details class="card" data-acc="flights"><summary>Flights<span class="sum" id="sum-flights"></span></summary><div class="in lay">
+    <label><input type="checkbox" id="lyLines">Flight paths</label>
+    <div class="sub" id="lyLinesSet"><div class="seg" style="grid-template-columns:repeat(5,1fr)" role="radiogroup" aria-label="Flight path brightness"><label><input type="radio" name="bright" value="10">10%</label><label><input type="radio" name="bright" value="25">25%</label><label><input type="radio" name="bright" value="50">50%</label><label><input type="radio" name="bright" value="75">75%</label><label><input type="radio" name="bright" value="100">100%</label></div></div>
+    <div class="need" id="lyWarn" role="status" hidden></div>
+    <p class="muted fline">Which flights to count. This also changes Noise and Stats, but not Quiet skies.</p>
+    <div class="folds">
+   <details class="fold" data-acc="aircraft"><summary>Aircraft<span class="sum" id="sum-aircraft"></span></summary><div class="in"><div class="an"><button data-all="aircraft" aria-label="All aircraft">All</button></div><div id="groups"></div><div class="need" id="need-grp" role="status" hidden></div><label><input type="checkbox" id="milShow"> Military or government <span class="muted" id="milN"></span></label></div></details>
+   <details class="fold" data-acc="altitude"><summary>Altitude<span class="sum" id="sum-altitude"></span></summary><div class="in"><div class="an"><button data-all="altitude" aria-label="All altitudes">All</button></div><div id="bands"></div><div class="need" id="need-band" role="status" hidden></div>
+   <div class="two"><label><input type="radio" name="alt" value="agl">Above ground</label><label><input type="radio" name="alt" value="msl">Above sea level</label></div></div></details>
+   <details class="fold" data-acc="airports"><summary>Airports <span class="muted hint">departures and arrivals</span><span class="sum" id="sum-airports"></span></summary><div class="in"><div class="an"><button id="airclear">Any airport</button></div>
+   <input type="search" id="airq" placeholder="Find an airport"><div class="list" id="airlist"></div>
+   <div class="seg" role="radiogroup" aria-label="Flights at the ticked airports"><label><input type="radio" name="am" value="dep">Departures</label><label><input type="radio" name="am" value="arr">Arrivals</label><label><input type="radio" name="am" value="any">Both</label></div><div class="sub" id="amNote" hidden></div>
+   </div></details>
+    </div>
+   </div></details>
+   <details class="card" data-acc="layers"><summary>Map layers<span class="sum" id="sum-layers"></span></summary><div class="in lay">
+    <label><input type="checkbox" id="lyQuiet">Quiet skies</label>
+    <div class="sub" id="lyQuietSet"><div class="seg" style="grid-template-columns:repeat(5,1fr)" role="radiogroup" aria-label="Quiet opacity"><label><input type="radio" name="qtop" value="10">10%</label><label><input type="radio" name="qtop" value="25">25%</label><label><input type="radio" name="qtop" value="50">50%</label><label><input type="radio" name="qtop" value="75">75%</label><label><input type="radio" name="qtop" value="100">100%</label></div>
+    <p class="muted">Like a topo map: the higher, the quieter. Share of hours with no plane at 35 dBA or louder:</p><div class="qkey" id="qtKey"></div>
+    <label><input type="checkbox" data-k="qtLab">Percentages on the map</label>
+    <p class="muted" id="qtNote"></p><p class="muted">Follows regions, days and hours. Always counts all aircraft and altitudes.</p></div>
+    <label><input type="checkbox" id="lyNoise">Noise</label>
+    <div class="sub nf" id="lyNoiseSet"><div class="seg" style="grid-template-columns:repeat(5,1fr)" role="radiogroup" aria-label="Noise opacity"><label><input type="radio" name="nfop" value="10">10%</label><label><input type="radio" name="nfop" value="25">25%</label><label><input type="radio" name="nfop" value="50">50%</label><label><input type="radio" name="nfop" value="75">75%</label><label><input type="radio" name="nfop" value="100">100%</label></div>
+    <select id="nfMeasure" aria-label="What the noise colours show"><option value="ev">Events above a threshold</option><option value="leq">Average level (Leq)</option><option value="aud">Audible above background</option></select>
+    <label id="nfThrRow">Louder than <b id="nfThrV"></b> dBA<input type="range" id="nfThr" min="35" max="75"></label>
+    <label id="nfAmbRow" style="display:none">Background <b id="nfAmbV"></b> dBA: events 10 dB above it<input type="range" id="nfAmb" min="25" max="65"></label></div>
+    <label id="lyTerrRow"><input type="checkbox" data-k="terr">Terrain</label>
+    <div class="sub" id="lyTerrSet"><div class="seg" style="grid-template-columns:repeat(3,1fr)" role="radiogroup" aria-label="Terrain strength"><label><input type="radio" name="terrop" value="35">Soft</label><label><input type="radio" name="terrop" value="60">Medium</label><label><input type="radio" name="terrop" value="100">Strong</label></div>
+    <p class="muted">Hills and valleys as light and shadow. For the look only: the sound estimates do not count hills.</p></div>
+    <label><input type="checkbox" data-k="floor">Low-flight hatching<span class="muted one">Unknown</span></label>
+    <label><input type="checkbox" data-k="airp">Airport markers</label>
+    <label><input type="checkbox" data-k="roads">Main roads<span class="muted one">U.S. regions only</span></label>
+    <label><input type="checkbox" data-k="towns">Borders</label>
+    <label><input type="checkbox" data-k="names">Town names</label>
+    <label><input type="checkbox" data-k="strip">Summary strip</label></div></details>
+   <details class="card" data-acc="states"><summary>Regions<span class="sum" id="sum-states"></span></summary><div class="in"><p id="dsPick"></p><div class="an"><button data-all="states" aria-label="All regions">All</button><span aria-hidden="true">·</span><button data-none="states" aria-label="No regions">None</button></div><div id="states"></div></div></details>
+   <details class="card" data-acc="time"><summary>Time <span class="muted hint">(local)</span><span class="sum" id="sum-time"></span></summary><div class="in"><div class="an"><b class="when">Days</b><button data-all="days" aria-label="All days">All</button><span aria-hidden="true">·</span><button data-none="days" aria-label="No days">None</button></div><div class="two" id="days"></div>
+   <div class="an whenrow"><b class="when">Hours</b><button data-all="hours" aria-label="All hours">All</button><span aria-hidden="true">·</span><button data-none="hours" aria-label="No hours">None</button></div><div class="hours" id="hours"></div>
+   <div class="hpre"><button data-p="morning">Morning 0600–1200</button><button data-p="day">Day 0900–1700</button><button data-p="eve">Evening 1700–2200</button><button data-p="night">Night 2200–0600</button></div></div></details>
+   <details class="card" data-acc="about" id="aboutmap"><summary>About</summary><div class="in">
+    <p>Quiet Skies shows where planes fly over the lower 48 states and southern Canada, and where they mostly don’t. It uses a week of recorded flights and estimates how loud each one was on the ground, so you can look for quieter places.</p>
+    <p>Double-click or double-tap to zoom in; Shift + double-click or tap with two fingers to zoom out.</p>
+    <p><a href="about.html" target="_blank" rel="noopener">About Quiet Skies</a>: how the map is made, sharing, starting over, sources, credits and privacy.</p>
+    <h3>The data</h3><p id="dataNote"></p>
+    </div></details>
+ </section>
+ <section class="panel" id="pR" aria-label="Stats"><button class="ph" data-close="pR" aria-label="Close Stats"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V8M8 13V3M13 13V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><strong>Stats</strong><span class="xx" aria-hidden="true">&#10005;</span></button>
+   <div id="fblock" hidden></div><div id="fdet" hidden></div>
+   <details class="card" data-acc="spot"><summary>This spot<span class="sum" id="sum-stats"></span></summary><div class="in">
+    <div class="place" id="place">Move over the map</div>
+    <div class="frow"><span class="muted" id="coord"></span><span class="pin" id="pin"></span></div><div class="muted" id="dq"></div>
+    <h3>Flights over this spot</h3>
+    <div class="muted" id="ovWhere"></div>
+    <div class="ovrow"><div class="ovstep"><button id="ovPrev" aria-label="Earlier hour">&#9664;</button><span class="ovh" id="ovHour"></span><button id="ovNext" aria-label="Later hour">&#9654;</button></div><button id="ovAll">All ticked hours</button></div>
+    <div class="ovrow"><span class="muted">Square</span><div class="pre" id="ovKm"><button data-km="1.5">1.5 km</button><button data-km="5">5 km</button><button data-km="10">10 km</button></div></div>
+    <div class="ovhead"><svg id="ovRose" viewBox="-62 -62 124 124" role="img" aria-label="Directions of the flights"></svg><div><div class="tv" id="ovN"></div><div class="muted" id="ovDirs"></div></div></div>
+    <div class="duo"><div><h3>Sound (modelled)</h3><div class="tv" id="t2">&mdash;</div><div class="ts" id="t2s"></div></div><div><h3>Quiet skies</h3><div class="tv" id="t3">&mdash;</div><div class="ts" id="t3s"></div></div></div>
+    <div id="lblock"></div><div id="ldet" hidden></div>
+    <div class="ovrow lhead"><h3>Flight list</h3><span class="muted">Sort</span><div class="pre" id="ovSort"><button data-s="type" aria-label="Sort by type">Type</button><button data-s="time" aria-label="Sort by time">Time</button></div></div>
+    <div id="ovList"></div><div class="muted ovnote" id="ovNote"></div>
+</div></details>
+   <details class="card" data-acc="byday"><summary>Flights by day</summary><div class="in" id="dcCard"><div class="muted" id="dcWhere"></div>
+    <div class="pre" id="dcKm"><button data-km="5">5 km</button><button data-km="10">10 km</button><button data-km="25">25 km</button></div>
+    <div id="dcBars" style="margin-top:5px"></div><div class="muted" id="dcNote" style="margin-top:3px"></div></div></details>
+   <div class="mem"><span>Map data in memory <b id="memV"></b></span><span class="muted" id="memS"></span></div>
+ </section>
+ <div id="strip" role="group" aria-label="What the map is showing"></div>
+ <button class="rb" id="rbL" data-open="pL"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="5" cy="4" r="1.8" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="11" cy="8" r="1.8" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="7" cy="12" r="1.8" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/></svg>Controls</button>
+ <button class="rb" id="rbR" data-open="pR"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V8M8 13V3M13 13V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Stats</button>
+</div>
+<!-- Datasets (2026-12-18): datasets.js lists them; the one a link asks for (?d=<id>), else the newest, is loaded before the map's code.
+     Each dataset's summary (dates, region packs, towns, airports, data floor) is its own file, so code and data publish separately. -->
+<script src="datasets.js"></script>
+<script>
+/* Which dataset opens: the one a link asks for (?d=<id>), else the one this browser used last, else the newest of the first group (the Northeast). */
+{const cat=window.QS_CATALOG||{},all=(cat.datasets||[]).slice().sort((a,b)=>b.end.localeCompare(a.end)||b.start.localeCompare(a.start)),
+  asked=new URLSearchParams(location.search).get('d'),last=(()=>{try{return localStorage.getItem('qs-last')}catch(e){return null}})(),
+  pick=all.find(x=>x.id===asked)||all.find(x=>x.id===last)||all.find(x=>x.group===cat.first)||all[0]||{id:'',name:'',group:'',base:'packs/'};
+ window.QS_DS={all,asked,last,pick,first:cat.first,grp:(cat.groups||{})[pick.group]||{name:pick.name,areaText:'the map area',tz:'UTC',tzName:'UTC',start:'',names:{},us:[],ca:[],major:[]}};
+ document.write('<script src="'+pick.base+'dataset.js"><\/script>')}  /* parser-inserted, so it runs before the code below; same site only */
+</script>
+<script>
+if(!window.QS_DATA){document.body.insertAdjacentHTML('afterbegin','<p role="alert" style="position:fixed;inset:40% 10% auto;z-index:99;padding:16px;background:#1e2521;color:#e8ece8;border:1px solid #e0a64a;border-radius:8px">The map data could not be loaded. Online: check your connection and reload. From a copy on disk: keep the data folder where datasets.js says it is.</p>');throw new Error('packs/dataset.js not loaded')}
+const DATA=window.QS_DS.pick.base,{FLOOR,TOWNS,AIR,TS,PACKS,STATES,REGION}=window.QS_DATA,GROUPS=["Piston","Turboprop","Jet","Helicopter","Unknown / other"];   /* DATA: where the dataset's files are */
+const GRP=window.QS_DS.grp;   /* the region group's settings, regions/<group>.json */
+const COL=['255,59,59','255,154,61','255,225,77','150,215,255'],GCOL=['#e0a64a','#7cc795','#4db8ff','#ff7ab6','#9aa89e'];
+const BANDCOL=['#ff3b3b','#ff9a3d','#ffe14d','#96d7ff'],BANDTXT=['Under 5,000 ft','5,000 - 10,000 ft','10,000 - 25,000 ft','Over 25,000 ft'];
+const FLOOR_FT=1500,LAT0=(REGION.latMin+REGION.latMax)/2,KX=Math.cos(LAT0*Math.PI/180),BB=[REGION.lonMin*KX,-REGION.latMax,REGION.lonMax*KX,-REGION.latMin];
+const $=id=>document.getElementById(id),/* the map draws every latitude with one east-west scale (KX). A group whose box is tall measures distances with the scale of the spot itself. */
+ eastScale=lat=>GRP.trueDist?Math.cos(lat*Math.PI/180)/KX:1,proj=(lon,lat)=>[lon*KX,-lat],bandOf=v=>v<5000?0:v<10000?1:v<25000?2:3,bandOf100=v=>v<50?0:v<100?1:v<250?2:3;
+const ND=TS.dayLabels.length,NST=STATES.order.length;document.documentElement.style.setProperty('--nd',ND);
+let STMASK=null;
+function stateAt(lon,lat){const ix=Math.floor((lon-STATES.lon0)/STATES.dlon),iy=Math.floor((lat-STATES.lat0)/STATES.dlat);return ix<0||iy<0||ix>=STATES.w||iy>=STATES.h?0:STMASK[iy*STATES.w+ix]}
+const SNAME=Object.assign({OC:'Offshore & other'},GRP.names);
+const ST_GROUPS=[['U.S. states',GRP.us],['Canadian provinces',GRP.ca],['Other',['OC']]];
+const sname=c=>SNAME[c]||c,mb=b=>b<1.5e6?'under 2 MB':Math.round(b/1e6)+' MB';
+const stIndex=code=>STATES.order.indexOf(code)+1;
+/* ---------- settings, remembered between visits ---------- */
+const S0={acc:{f:1,a:0,s:0,x:0},open:{pL:false,pR:false},milShow:1,sel:0,lines:1,nf:0,states:STATES.order.map(c=>c===GRP.start?1:0),grp:GROUPS.map(()=>1),band:[1,1,0,0],alt:'agl',am:'any',air:[],days:TS.dayLabels.map(()=>1),hours:Array(24).fill(1),
+ dc:{km:10},ov:{km:1.5,h:-1,sort:'type'},ph:{},pacc:{spot:1,byday:1,flights:1,layers:0,states:0,aircraft:0,altitude:0,airports:0,about:0,time:0},bright:50,nfMeasure:'ev',nfThr:45,nfAmb:30,nfOp:75,qt:1,qtOp:75,qtLab:0,terr:1,terrOp:60,floor:0,towns:1,names:1,roads:0,airp:1,strip:1};
+const clone=o=>JSON.parse(JSON.stringify(o));
+/* Each dataset has its own saved settings. The Northeast's first dataset takes over the ones saved before there were several (qs-map-v5). A dataset
+   opened for the first time takes the layers and filters of the one used last, but not its days, nor (in another group) its regions and airports. */
+const DSP=window.QS_DS.pick,KEYOF=id=>'qs-map-v5'+(id?'-'+id:''),KEY=KEYOF(DSP.id);
+function savedText(){const get=k=>localStorage.getItem(k),own=get(KEY)||(DSP.group===window.QS_DS.first?get('qs-map-v5'):null);if(own)return own;
+ const from=window.QS_DS.all.find(d=>d.id===window.QS_DS.last&&d.id!==DSP.id),j=JSON.parse(from&&(get(KEYOF(from.id))||(from.group===window.QS_DS.first?get('qs-map-v5'):null))||'null');if(!j)return null;
+ j.days=S0.days.slice();if(from.group!==DSP.group){j.states=S0.states.slice();j.air=[]}return JSON.stringify(j)}
+let S=(()=>{try{const j=JSON.parse(savedText());if(j&&j.days&&j.grp&&j.grp.length===GROUPS.length&&j.hours&&j.hours.length===24&&j.states&&j.states.length===NST){if(j.days.length!==ND)j.days=S0.days.slice();/* another dataset can have more or fewer days */if(j.qt===undefined)j.qt=0;/* saved before the Quiet layer: keep that view */return Object.assign(clone(S0),j)}}catch(e){}return clone(S0)})();
+S.acc=Object.assign({f:1,a:0,s:0,x:0},S.acc);S.open=clone(S0.open);S.pacc=clone(S0.pacc);if(innerWidth<=760)S.pacc.flights=0;delete S.mil;
+/* settings saved before 2026-12-14 could have no altitude or aircraft ticked */
+for(const k of ['band','grp'])if(!S[k].some(Boolean))S[k]=S0[k].slice();
+delete S.home;/* the Home spot was dropped on 2026-12-14 */
+const BRIGHT_STEPS=[10,25,50,75,100],NFOP_STEPS=[10,25,50,75,100],snap=(v,a)=>a.reduce((b,x)=>Math.abs(x-v)<Math.abs(b-v)?x:b);S.bright=snap(S.bright,BRIGHT_STEPS);S.nfOp=snap(S.nfOp,NFOP_STEPS);S.qtOp=snap(S.qtOp,NFOP_STEPS);S.terrOp=snap(S.terrOp,[35,60,100]);
+let resetting=false;
+const save=()=>{if(resetting)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+save();try{localStorage.setItem('qs-last',DSP.id)}catch(e){}
+/* ---------- view ---------- */
+const cv=$('c'),ctx=cv.getContext('2d');let sc,ox,oy,dpr,base=1,drag=null,NT=0,NP=0,capT=0,capP=0,loaded=false,viewSet=false;
+/* Flights are cut at region borders in the data (src/region_packs.py) and joined again here. Flight ti (TG, TO ... TT1: one entry per flight, however
+   many regions hold a piece of it) owns the pieces ORD[QF0[ti]] to ORD[QF0[ti+1]-1], in time order; piece q owns points QS[q] to QS[q]+QN[q]-1.
+   OL: a flight's simplified whole track [x, y, region ...], for the parts over regions that are not loaded. */
+const FCOL={TG:Uint8Array,TO:Int8Array,TL:Int8Array,TTY:Uint16Array,TIC:Uint32Array,TM:Uint8Array,TX0:Uint32Array,TX1:Uint32Array,TX2:Uint32Array,TT0:Uint32Array,TT1:Uint32Array,TLO:Int16Array,THI:Int16Array,TPK:Uint8Array,TPA:Uint8Array};
+let PX=new Float32Array(0),PY=new Float32Array(0),PM=new Int16Array(0),PA=new Int16Array(0),PSL=new Uint8Array(0),PST=new Uint8Array(0);
+let TG,TO,TL,TTY,TIC,TM,TX0,TX1,TX2,TT0,TT1,TLO,THI,TPK,TPA;
+let QS=new Uint32Array(0),QN=new Uint16Array(0),QF=new Uint32Array(0),QT=new Uint32Array(0),NQ=0,ORD=new Uint32Array(0),QF0=new Uint32Array(1);
+const GID=new Map(),OL=new Map();
+function flightArrays(n){const x=(a,T)=>{const b=new T(n);if(a)b.set(a);return b};TG=x(TG,FCOL.TG);TO=x(TO,FCOL.TO);TL=x(TL,FCOL.TL);TTY=x(TTY,FCOL.TTY);TIC=x(TIC,FCOL.TIC);TM=x(TM,FCOL.TM);TX0=x(TX0,FCOL.TX0);TX1=x(TX1,FCOL.TX1);TX2=x(TX2,FCOL.TX2);TT0=x(TT0,FCOL.TT0);TT1=x(TT1,FCOL.TT1);TLO=x(TLO,FCOL.TLO);THI=x(THI,FCOL.THI);TPK=x(TPK,FCOL.TPK);TPA=x(TPA,FCOL.TPA);capT=n}
+/* after a region is added: the pieces of each flight together, in time order */
+function joinPieces(){QF0=new Uint32Array(NT+1);for(let q=0;q<NQ;q++)QF0[QF[q]+1]++;for(let i=0;i<NT;i++)QF0[i+1]+=QF0[i];
+ const at=QF0.slice(0,NT);ORD=new Uint32Array(NQ);
+ for(let q=0;q<NQ;q++){const f=QF[q],a=QF0[f];let k=at[f]++;while(k>a&&QT[ORD[k-1]]>QT[q]){ORD[k]=ORD[k-1];k--}ORD[k]=q}}
+/* fn(first point, last point) for each piece of a flight */
+function eachPiece(ti,fn){for(let k=QF0[ti],e=QF0[ti+1];k<e;k++){const q=ORD[k];fn(QS[q],QS[q]+QN[q]-1)}}
+function fit(){dpr=devicePixelRatio||1;cv.width=Math.max(10,cv.clientWidth*dpr);cv.height=Math.max(10,cv.clientHeight*dpr);
+ const w=cv.width,h=cv.height,bw=BB[2]-BB[0],bh=BB[3]-BB[1];sc=Math.min(w/bw,h/bh)*0.96;ox=(w-bw*sc)/2-BB[0]*sc;oy=(h-bh*sc)/2-BB[1]*sc;base=sc;viewSet=true}
+function resizeKeep(){const ow=cv.width,oh=cv.height;dpr=devicePixelRatio||1;cv.width=Math.max(10,cv.clientWidth*dpr);cv.height=Math.max(10,cv.clientHeight*dpr);
+ if(!viewSet){fit();return}ox+=(cv.width-ow)/2;oy+=(cv.height-oh)/2;base=Math.min(cv.width/(BB[2]-BB[0]),cv.height/(BB[3]-BB[1]))*0.96}
+/* zoom to the ticked states (their combined outline, from the state mask); with none ticked, the whole region. The zoom scale `base` stays the whole-region one. */
+let STBOX=null;
+function stateBoxes(){STBOX=STATES.order.map(()=>[1e9,1e9,-1e9,-1e9]);for(let iy=0;iy<STATES.h;iy++)for(let ix=0;ix<STATES.w;ix++){const v=STMASK[iy*STATES.w+ix];if(!v)continue;const b=STBOX[v-1];if(ix<b[0])b[0]=ix;if(iy<b[1])b[1]=iy;if(ix+1>b[2])b[2]=ix+1;if(iy+1>b[3])b[3]=iy+1}}
+function fitStates(){fit();if(!STBOX)stateBoxes();let a0=1e9,b0=1e9,a1=-1e9,b1=-1e9;
+ STATES.order.forEach((c,k)=>{if(!S.states[k]||STBOX[k][0]>1e8)return;const b=STBOX[k];a0=Math.min(a0,(STATES.lon0+b[0]*STATES.dlon)*KX);a1=Math.max(a1,(STATES.lon0+b[2]*STATES.dlon)*KX);b0=Math.min(b0,-(STATES.lat0+b[3]*STATES.dlat));b1=Math.max(b1,-(STATES.lat0+b[1]*STATES.dlat))});
+ if(a1<a0)return;const w=cv.width,h=cv.height,bw=a1-a0,bh=b1-b0;sc=Math.min(w/bw,h/bh)*0.92;ox=w/2-(a0+a1)/2*sc;oy=h/2-(b0+b1)/2*sc}
+const tw=(x,y)=>[x*sc+ox,y*sc+oy],inv=(px,py)=>[(px-ox)/sc,(py-oy)/sc];
+/* ---------- filters, worked out once per change ---------- */
+const AIRSET=new Set(S.air);
+/* with no airport ticked, Departures and Arrivals mean any airport in the ticked regions; Both leaves every flight in, also those passing over */
+const airIn=i=>i>=0&&i<AIR.length&&AIR[i].sk>0&&!!S.states[AIR[i].sk-1];
+function airOk(ti){if(!AIRSET.size)return S.am==='any'||airIn(S.am==='dep'?TO[ti]:TL[ti]);return (S.am!=='arr'&&AIRSET.has(TO[ti]))||(S.am!=='dep'&&AIRSET.has(TL[ti]))}
+let F={};
+function applyFilters(){const slotOk=new Uint8Array(TS.nslot);let nSlots=0;for(let s=0;s<TS.nslot;s++){slotOk[s]=S.days[TS.slotDay[s]]&&S.hours[TS.slotHour[s]]?1:0;nSlots+=slotOk[s]}
+ const fok=new Uint8Array(NT);for(let i=0;i<NT;i++)fok[i]=S.grp[TG[i]]&&airOk(i)&&(S.milShow||!TM[i])?1:0
+ const stOk=new Uint8Array(NST+1);for(let k=0;k<NST;k++)stOk[k+1]=S.states[k]?1:0;
+ F={slotOk,nSlots,fok,stOk,bon:S.band.map(Boolean),useA:S.alt==='agl'}}
+function eachSeg(onlyBand,fn){eachSegRange(0,NT,onlyBand,fn)}
+function eachSegRange(a,b0,onlyBand,fn){const sl0=F.slotOk,bon=F.bon,so=F.stOk,al=F.useA?PA:PM;
+ for(let ti=a;ti<b0;ti++){if(!F.fok[ti])continue;for(let k=QF0[ti],kz=QF0[ti+1];k<kz;k++){const q=ORD[k],s0=QS[q],e0=s0+QN[q]-1;let s=s0,b=sl0[PSL[s0]]&&so[PST[s0]]?bandOf100(al[s0]):-1;
+  for(let i=s0+1;i<=e0;i++){const bi=sl0[PSL[i]]&&so[PST[i]]?bandOf100(al[i]):-1;if(bi!==b){if(b>=0&&bon[b]&&(onlyBand<0||onlyBand===b))fn(ti,s,i,b);s=i;b=bi}}
+  if(b>=0&&bon[b]&&(onlyBand<0||onlyBand===b))fn(ti,s,e0,b)}}}
+/* ---------- boundaries and reference ---------- */
+const towns=TOWNS.map(t=>{const rings=t.rings.map(r=>r.map(p=>proj(p[0],p[1])));let ba=-1,bb=null;/* -1: a town whose rings are all flat (a sliver after rounding) still gets a box */
+ for(const r of rings){let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const p of r){a0=Math.min(a0,p[0]);a1=Math.max(a1,p[0]);b0=Math.min(b0,p[1]);b1=Math.max(b1,p[1])}const a=(a1-a0)*(b1-b0);if(a>ba){ba=a;bb=[a0,b0,a1,b1]}}
+ return{name:t.name,u:t.u||0,st:t.st,sk:stIndex(t.r||t.st)/* r: the part of a state that is split */,rings,c:[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2],area:Math.max(ba,0),bb}});
+function townAt(x,y){for(const t of towns){if(x<t.bb[0]||x>t.bb[2]||y<t.bb[1]||y>t.bb[3])continue;for(const r of t.rings){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}if(c)return t}}return null}
+const MAJOR=new Set(GRP.major);
+const isMajor=t=>MAJOR.has(t.name+'|'+t.st),labelOrder=towns.filter(t=>!t.u)/* u: the land between cities, named after its county subdivision; it answers for a spot but gets no label */.sort((x,y)=>(isMajor(y)-isMajor(x))||y.area-x.area);
+const hp=document.createElement('canvas');hp.width=hp.height=8;{const h=hp.getContext('2d');h.strokeStyle='rgba(200,200,200,.6)';h.lineWidth=1.2;h.beginPath();h.moveTo(0,8);h.lineTo(8,0);h.moveTo(-1,1);h.lineTo(1,-1);h.moveTo(7,9);h.lineTo(9,7);h.stroke()}
+const floorAt=(lat,lon)=>{const i=Math.floor((lat-FLOOR.lat0)/FLOOR.dlat),j=Math.floor((lon-FLOOR.lon0)/FLOOR.dlon);if(i<0||j<0||i>=FLOOR.h||j>=FLOOR.w)return null;const v=FLOOR.v[i*FLOOR.w+j];return v===9999?null:v*100};
+/* hatching is clipped to the outlines of the ticked states (their towns), so nothing is hatched outside them */
+function drawFloor(c){const clip=new Path2D();let any=false;for(let k=0;k<NST;k++)if(S.states[k]){clip.addPath(PATH_ST[k]);any=true}if(!any)return;
+ c.save();c.setTransform(sc,0,0,sc,ox,oy);c.clip(clip);c.setTransform(1,0,0,1,0,0);c.fillStyle=c.createPattern(hp,'repeat');for(let i=0;i<FLOOR.h;i++)for(let j=0;j<FLOOR.w;j++){const v=FLOOR.v[i*FLOOR.w+j];if(v!==9999&&v*100<=FLOOR_FT)continue;
+ const lat0=FLOOR.lat0+i*FLOOR.dlat,lon0=FLOOR.lon0+j*FLOOR.dlon,a=tw(...proj(lon0,lat0+FLOOR.dlat)),b=tw(...proj(lon0+FLOOR.dlon,lat0));
+ if(b[0]<0||a[0]>cv.width||b[1]<0||a[1]>cv.height)continue;c.fillRect(a[0],a[1],b[0]-a[0]+1,b[1]-a[1]+1)}c.restore()}
+/* town outlines are built once as Path2D objects in map units and drawn with a transform (building them point by point on every frame took over a second) */
+const PATH_ALL=new Path2D(),PATH_ST=STATES.order.map(()=>new Path2D());
+for(const t of towns){const p=new Path2D();for(const r of t.rings){r.forEach((q,i)=>i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1]));p.closePath()}PATH_ALL.addPath(p);PATH_ST[t.sk-1].addPath(p)}
+/* ---------- data packs: one per state, loaded when the state is ticked ---------- */
+function ext(a,n){const b=new a.constructor(n);b.set(a);return b}
+function ensureCap(nt,nq,np){if(NT+nt>capT)flightArrays(NT+nt);
+ if(NQ+nq>QS.length){const c=NQ+nq;QS=ext(QS,c);QN=ext(QN,c);QF=ext(QF,c);QT=ext(QT,c)}
+ if(NP+np>capP){capP=NP+np;PX=ext(PX,capP);PY=ext(PY,capP);PM=ext(PM,capP);PA=ext(PA,capP);PSL=ext(PSL,capP);PST=ext(PST,capP)}}
+const ACFT=new Map();   /* ICAO address (number) -> [registration, model, year, owner, seats if known] */
+const PK={};STATES.order.forEach(c=>PK[c]={fl:false,nz:false,ok:null,map:null});
+function say(m){const e=$('loadbar');e.className=m?'on':'';e.textContent=m}
+let errT=0;function sayErr(m){const e=$('loadbar');e.className='on err';e.textContent=m;clearTimeout(errT);errT=setTimeout(()=>{e.className=''},9000)}
+let loadChain=Promise.resolve();
+const loadState=code=>loadChain=loadChain.then(()=>loadStateInner(code));
+async function loadStateInner(code){const P=PK[code],info=PACKS.states[code];if(P.fl||P.ok===false)return P.fl;if(!info){P.ok=false;sayErr(sname(code)+' is not included in this copy of the map.');return false}
+ ensureCap(info.nt,info.nq,info.np);P.q0=NQ;P.p0=NP;const map=new Uint32Array(info.nt);let nf0=0;
+ for(let k=0;k<info.flights.length;k++){say('Loading '+sname(code)+' ('+mb(info.bytes)+'): flights, file '+(k+1)+' of '+info.flights.length+'...');let part;
+  try{part=await loadPart(DATA+code+'/'+info.flights[k])}catch(e){if(k===0){P.ok=false;sayErr(sname(code)+' could not be loaded: its data files were not found. Online: check your connection and reload. From a copy on disk: copy that state\'s folder into the data folder.');return false}throw e}
+  const {meta,ab}=part,rd=reader(ab),nf=meta.nf,nq=meta.nq,np=meta.np,no=meta.no;
+  const ic=rd(Uint32Array,nf),gid=rd(Uint32Array,nf),g=rd(Uint8Array,nf),o=rd(Int8Array,nf),l=rd(Int8Array,nf),mil=rd(Uint8Array,nf),ty=rd(Uint16Array,nf),t0=rd(Uint32Array,nf),t1=rd(Uint32Array,nf),lo0=rd(Int16Array,nf),hi0=rd(Int16Array,nf),pk=rd(Uint8Array,nf),pa=rd(Uint8Array,nf),
+   x0=rd(Uint32Array,nf),x1=rd(Uint32Array,nf),x2=rd(Uint32Array,nf),qn=rd(Uint16Array,nf),on=rd(Uint16Array,nf),
+   tn=rd(Uint16Array,nq),qt=rd(Uint32Array,nq),lon0=rd(Int32Array,nq),lat0=rd(Int32Array,nq),alt0=rd(Int16Array,nq),agl0=rd(Int16Array,nq),lx=rd(Uint16Array,no),ly=rd(Uint16Array,no),lr=rd(Uint8Array,no),
+   dlo=rd(Int16Array,np),dla=rd(Int16Array,np),dal=rd(Int16Array,np),dag=rd(Int16Array,np),dt=rd(Uint16Array,np);let p=0,q=0,w=0;const pt0=NP;
+  for(let f=0;f<nf;f++){let ti=GID.get(gid[f]);
+   if(ti===undefined){ti=NT++;GID.set(gid[f],ti);TG[ti]=g[f];TO[ti]=o[f];TL[ti]=l[f];TTY[ti]=ty[f];TIC[ti]=ic[f];TM[ti]=mil[f];TX0[ti]=x0[f];TX1[ti]=x1[f];TX2[ti]=x2[f];TT0[ti]=t0[f];TT1[ti]=t1[f];TLO[ti]=lo0[f];THI[ti]=hi0[f];TPK[ti]=pk[f];TPA[ti]=pa[f]}
+   map[nf0+f]=ti;
+   if(on[f]&&!OL.has(ti)){const a=new Uint16Array(on[f]*3);for(let j=0;j<on[f];j++){a[j*3]=lx[w+j];a[j*3+1]=ly[w+j];a[j*3+2]=lr[w+j]}OL.set(ti,a)}w+=on[f];
+   for(let j=0;j<qn[f];j++,q++){QS[NQ]=pt0+p;QN[NQ]=tn[q];QF[NQ]=ti;QT[NQ]=qt[q];NQ++;let lo=lon0[q],la=lat0[q],al=alt0[q],ag=agl0[q],tm=qt[q];
+    for(let i=0;i<tn[q];i++,p++){lo+=dlo[p];la+=dla[p];al+=dal[p];ag+=dag[p];tm+=dt[p];const z=pt0+p;PX[z]=lo/1e4*KX;PY[z]=-la/1e4;PM[z]=al;PA[z]=ag;PSL[z]=Math.max(0,Math.min(TS.nslot-1,Math.floor((tm-TS.t0)/3600)));PST[z]=stateAt(lo/1e4,la/1e4)}}}
+  nf0+=nf;NP=pt0+np}
+ P.map=map;P.q1=NQ;P.p1=NP;joinPieces();P.fl=true;P.ok=true;
+ if(info.acft){try{const {ab}=await loadPart(DATA+code+'/'+info.acft),d=JSON.parse(new TextDecoder().decode(new Uint8Array(ab)));for(const k in d)ACFT.set(+k,d[k])}catch(e){console.warn('no aircraft details for '+code)}}
+ say('');return true}
+/* Turning a region off takes its data out of memory again; what is left is packed together, as if the region had never been loaded.
+   The work waits for loading to finish, then runs in one go, so nothing ever sees half of it. */
+const unticked=()=>STATES.order.filter((c,k)=>!S.states[k]&&PK[c].fl);
+const dropUnticked=()=>loadChain=loadChain.then(async()=>{if(!unticked().length)return;let w;do{w=nfChain;await w}while(w!==nfChain);const gone=unticked();if(gone.length)dropRegions(gone)});
+function dropRegions(gone){stopRedraw();pickInvalidate();const t0=performance.now(),left=STATES.order.filter(c=>PK[c].fl&&!gone.includes(c));
+ /* flights that some region still lists keep their place in line and get a new number */
+ const num=new Int32Array(NT).fill(-1);for(const c of left)for(const ti of PK[c].map)num[ti]=0;
+ const keep=[];for(let i=0;i<NT;i++)if(num[i]===0){num[i]=keep.length;keep.push(i)}
+ const pick=a=>{const b=new a.constructor(keep.length);for(let i=0;i<keep.length;i++)b[i]=a[keep[i]];return b};
+ TG=pick(TG);TO=pick(TO);TL=pick(TL);TTY=pick(TTY);TIC=pick(TIC);TM=pick(TM);TX0=pick(TX0);TX1=pick(TX1);TX2=pick(TX2);TT0=pick(TT0);TT1=pick(TT1);TLO=pick(TLO);THI=pick(THI);TPK=pick(TPK);TPA=pick(TPA);
+ for(const [g,ti] of GID)if(num[ti]<0)GID.delete(g);else GID.set(g,num[ti]);
+ const ol=[...OL];OL.clear();for(const [ti,a] of ol)if(num[ti]>=0)OL.set(num[ti],a);
+ /* each region's pieces and points are one stretch of the lists, in the order the regions were loaded */
+ const runs=left.map(c=>PK[c]).sort((a,b)=>a.q0-b.q0),join=(a,f,n)=>{const b=new a.constructor(n);let o=0;for(const r of runs){const s=a.subarray(r[f+'0'],r[f+'1']);b.set(s,o);o+=s.length}return b},size=f=>runs.reduce((n,r)=>n+r[f+'1']-r[f+'0'],0),nq=size('q'),np=size('p');
+ QS=join(QS,'q',nq);QN=join(QN,'q',nq);QF=join(QF,'q',nq);QT=join(QT,'q',nq);PX=join(PX,'p',np);PY=join(PY,'p',np);PM=join(PM,'p',np);PA=join(PA,'p',np);PSL=join(PSL,'p',np);PST=join(PST,'p',np);
+ let q=0,p=0;for(const r of runs){const n=r.q1-r.q0,m=r.p1-r.p0,by=p-r.p0;for(let i=q;i<q+n;i++){QS[i]+=by;QF[i]=num[QF[i]]}r.q0=q;r.q1=q+=n;r.p0=p;r.p1=p+=m;r.map=r.map.map(ti=>num[ti])}
+ if(NF){NF.packs=NF.packs.filter(P=>!gone.includes(P.code));for(const P of NF.packs)for(let i=0;i<P.fl.length;i++)P.fl[i]=num[P.fl[i]]}
+ for(const c of gone){PK[c]={fl:false,nz:false,ok:null,map:null};if(ROADS[c]&&ROADS[c].cls)delete ROADS[c]}
+ SEL=SEL>=0?num[SEL]:-1;NT=capT=keep.length;NQ=nq;NP=capP=np;TBX=null;const ids=new Set(TIC);for(const k of ACFT.keys())if(!ids.has(k))ACFT.delete(k);
+ joinPieces();applyFilters();console.info('removed '+gone.join(' ')+' in '+Math.round(performance.now()-t0)+' ms')}
+/* bytes of flight, sound and road data held for the loaded regions (the fixed parts, such as town outlines, are not counted) */
+function dataBytes(){let n=0;const add=a=>{if(a)n+=a.byteLength};[TG,TO,TL,TTY,TIC,TM,TX0,TX1,TX2,TT0,TT1,TLO,THI,TPK,TPA,PX,PY,PM,PA,PSL,PST,QS,QN,QF,QT,ORD,QF0,TBX].forEach(add);OL.forEach(add);
+ STATES.order.forEach(c=>{add(PK[c].map);if(ROADS[c]&&ROADS[c].cls)ROADS[c].cls.forEach(k=>k.runs.forEach(r=>add(r.q)))});if(NF)for(const P of NF.packs)[P.cOff,P.fl,P.lm,P.ds,P.sl,P.ag,P.al].forEach(add);return n}
+function memShow(){const n=STATES.order.filter(c=>PK[c].fl).length;$('memV').textContent=Math.round(dataBytes()/1e6).toLocaleString()+' MB';$('memS').textContent=n?n+(n===1?' region, ':' regions, ')+NT.toLocaleString()+' flights':'No regions loaded'}
+const wantsLoad=()=>STATES.order.filter((c,k)=>S.states[k]&&!PK[c].fl&&PK[c].ok!==false);
+async function loadWanted(){for(const c of wantsLoad())await loadState(c)}
+function markStates(){STATES.order.forEach(c=>{const e=$('sn'+c),i=PACKS.states[c];if(e)e.textContent=PK[c].ok===false||!i?' (no data)':''})}
+async function stChanged(){buildAirList();changed({nf:1});if(!loaded||!(wantsLoad().length||unticked().length))return;await loadWanted();await dropUnticked();markStates();applyFilters();staticCounts();buildAirList();if(wantNF())await nfLoad();await dropUnticked();changed({nf:1});flightBlock()}
+/* ---------- noise footprint, from the stored events ---------- */
+let NF=null,nfLoading=false;
+/* Noise and Quiet skies both read the stored sound events */
+const wantNF=()=>!!(S.nf||S.qt);
+const NFSTOPS=[[26,18,51],[59,26,107],[138,42,134],[214,69,93],[255,179,71],[255,243,176]];
+function nfRamp(t){t=Math.max(0,Math.min(1,t));const k=Math.min(4.999,t*5),i=Math.floor(k),f=k-i,a=NFSTOPS[i],b=NFSTOPS[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+const BAND_A=new Uint8Array(256),BAND_M=new Uint8Array(256);for(let i=0;i<256;i++){BAND_A[i]=bandOf(i*100);BAND_M[i]=bandOf(i*200)}
+const LUT_L=new Float64Array(256),LUT_D=new Float64Array(256);for(let i=0;i<256;i++){LUT_L[i]=Math.pow(10,i/10);LUT_D[i]=Math.pow(10,i/100)}
+/* About: what the data is and which dates it covers, read from the data itself */
+{const d=t=>new Intl.DateTimeFormat('en-US',{timeZone:GRP.tz,weekday:'short',month:'long',day:'numeric',year:'numeric'}).format(new Date(t*1000)),h=t=>new Intl.DateTimeFormat('en-US',{timeZone:GRP.tz,hour:'numeric'}).format(new Date(t*1000)),end=TS.t0+TS.nslot*3600;
+ $('dataNote').innerHTML='<b>'+d(TS.t0)+', '+h(TS.t0)+' to '+d(end)+', '+h(end)+'</b> ('+GRP.tzName+'). That is '+Math.round(TS.nslot/24)+' days in one season, not a yearly average. The map does not update by itself.<br><br>'+(PACKS.n?PACKS.n.toLocaleString()+' flights':'Flights')+' over '+STATES.order.length+' regions of '+GRP.areaText+', from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>: positions that planes broadcast, picked up by volunteers\' radio receivers. Planes that do not broadcast are not in it.'}
+/* Regions (since 2026-12-22, was About): which dataset is shown. More than one: a picker that reopens the map with ?d=<id> */
+{const ds=window.QS_DS,p=$('dsPick'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),
+  span=e=>{const f=(s,o)=>new Date(s+'T12:00:00').toLocaleDateString('en-US',o),y=e.start.slice(0,4)===e.end.slice(0,4);
+   return f(e.start,y?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'})+' to '+f(e.end,{month:'short',day:'numeric',year:'numeric'})},
+  label=e=>esc(e.name)+' · '+span(e),miss=ds.asked&&ds.asked!==ds.pick.id?'<br><span class="muted">The dataset in the link is not available; this is another one.</span>':'';
+ if(ds.all.length>1){p.innerHTML='<label>Map<select id="dsSel">'+ds.all.map(e=>'<option value="'+esc(e.id)+'"'+(e.id===ds.pick.id?' selected':'')+'>'+label(e)+'</option>').join('')+'</select></label>'+miss;
+  $('dsSel').onchange=e=>{const u=new URL(location.href);u.searchParams.set('d',e.target.value);location.href=u.href}}
+ else if(ds.pick.id)p.innerHTML='<b>Dataset:</b> '+label(ds.pick)+miss;
+ else p.remove()}
+if(window.QS_DATA.ID&&window.QS_DATA.ID!==window.QS_DS.pick.id)console.warn('dataset.js says '+window.QS_DATA.ID+', the catalog says '+window.QS_DS.pick.id);
+/* Start over is on about.html (2026-12-17): when it clears the saved settings, a map open in another tab starts over too */
+addEventListener('storage',e=>{if((e.key===KEY||e.key===null)&&e.newValue===null){resetting=true;location.reload()}});
+function toast(m){const t=$('toast');t.textContent=m;t.style.display=m?'block':'none'}
+/* load the data files one after another: each is a script that pushes {kind,meta,b64} onto QS_PARTS */
+function loadPart(file){return new Promise((res,rej)=>{const e=document.createElement('script');e.src=file+'?v='+PACKS.v;e.onerror=()=>{e.remove();rej(new Error(file+' not found next to this page'))};
+ e.onload=async()=>{try{const P=window.QS_PARTS.pop(),b=atob(P.b64),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);P.b64=null;
+  const ab=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();e.remove();res({meta:P.meta,ab})}catch(x){rej(x)}};document.head.appendChild(e)})}
+function reader(ab){let o=0;return(T,n)=>{o=(o+3)&~3;const a=new T(ab,o,n);o+=n*T.BYTES_PER_ELEMENT;return a}}
+let nfChain=Promise.resolve();
+const nfLoad=()=>nfChain=nfChain.then(nfLoadInner);
+async function nfLoadInner(){const Q=PACKS.noise;if(!Q)return;const todo=STATES.order.filter((c,k)=>S.states[k]&&PK[c].fl&&!PK[c].nz&&PACKS.states[c]&&PACKS.states[c].noise);if(!todo.length)return;
+ try{const NC=Q.nx*Q.ny;
+  if(!NF){NF={M:Q,NC,packs:[],cst:new Uint8Array(NC),vals:new Float32Array(NC),en:new Float64Array(NC),img:document.createElement('canvas'),hi:0};
+   for(let c=0;c<NC;c++){const gx=c%Q.nx,gy=(c/Q.nx)|0;NF.cst[c]=stateAt(Q.lon0+(gx+.5)*Q.g/(111.19*Q.cos0),Q.lat0+(gy+.5)*Q.g/111.19)}NF.img.width=Q.nx;NF.img.height=Q.ny}
+  for(const code of todo){const info=PACKS.states[code],map=PK[code].map,n=info.events,cOff=new Uint32Array(NC+1),fl=new Uint32Array(n),lm=new Uint8Array(n),ds=new Uint8Array(n),sl=new Uint8Array(n),ag=new Uint8Array(n),al=new Uint8Array(n);let pos=0;
+   for(let k=0;k<info.noise.length;k++){say('Loading '+sname(code)+' sound data, file '+(k+1)+' of '+info.noise.length+'...');const {meta,ab}=await loadPart(DATA+code+'/'+info.noise[k]),rd=reader(ab);
+    const cnt=rd(Uint32Array,meta.c1-meta.c0);for(let c=meta.c0;c<meta.c1;c++)cOff[c+1]=cOff[c]+cnt[c-meta.c0];
+    const f=rd(Uint32Array,meta.ne);for(let j=0;j<meta.ne;j++)fl[pos+j]=map[f[j]];lm.set(rd(Uint8Array,meta.ne),pos);ds.set(rd(Uint8Array,meta.ne),pos);sl.set(rd(Uint8Array,meta.ne),pos);ag.set(rd(Uint8Array,meta.ne),pos);al.set(rd(Uint8Array,meta.ne),pos);pos+=meta.ne}
+   NF.packs.push({code,cOff,fl,lm,ds,sl,ag,al});PK[code].nz=true}
+  say('')}catch(e){console.error(e);sayErr('Could not load the sound data: '+e.message)}
+}
+function nfThreshold(){return S.nfMeasure==='aud'?Math.max(35,Math.min(75,S.nfAmb+10)):S.nfThr}
+const nfEvOk=(P,i)=>{const b=F.useA?BAND_A[P.ag[i]]:BAND_M[P.al[i]];return F.fok[P.fl[i]]&&F.slotOk[P.sl[i]]&&F.bon[b]};
+function nfCompute(){if(!NF||!S.nf)return;const N=NF,M=N.M,NC=N.NC,meas=S.nfMeasure,thr=nfThreshold(),vals=N.vals,en=N.en,fok=F.fok,sok=F.slotOk,bon=F.bon,A=F.useA;vals.fill(0);en.fill(0);
+ const secs=Math.max(1,F.nSlots)*3600,cst=N.cst,sto=F.stOk;
+ for(const P of N.packs){const {fl,lm,ds,sl,ag,al,cOff}=P;
+  for(let c=0;c<NC;c++){const a=cOff[c],b=cOff[c+1];if(a===b||!sto[cst[c]])continue;let n=0,e=0;
+   for(let i=a;i<b;i++){if(!fok[fl[i]]||!sok[sl[i]]||!bon[A?BAND_A[ag[i]]:BAND_M[al[i]]])continue;
+    if(meas==='leq')e+=LUT_L[lm[i]]*LUT_D[ds[i]];else if(lm[i]>=thr)n++}
+   if(meas==='leq')en[c]+=e;else vals[c]+=n}}
+ if(meas==='leq')for(let c=0;c<NC;c++)vals[c]=en[c]>0?10*Math.log10(en[c]/secs):0;
+ let lo,hi;if(meas==='leq'){lo=15;hi=60}else{const nz=[];for(let c=0;c<NC;c++)if(vals[c]>0)nz.push(vals[c]);nz.sort((x,y)=>x-y);lo=1;hi=nz.length?Math.max(2,nz[Math.floor(nz.length*.995)]):2}
+ N.meas=meas;N.hi=hi;nfImage(N,vals,meas,lo,hi)}
+/* The footprint picture: the 2 km values are smoothed (cubic B-spline) onto a grid NFU times finer, then coloured, so the map shows
+   rounded contours instead of squares. Drawing only: the statistics still read the 2 km squares. Edges fade out instead of stopping. */
+const NFU=4;
+function nfImage(N,vals,meas,lo,hi){const M=N.M,nx=M.nx,ny=M.ny,W=nx*NFU,H=ny*NFU;
+ if(N.img.width!==W||N.img.height!==H){N.img.width=W;N.img.height=H}
+ const fv=new Float32Array(nx*ny);for(let r=0;r<ny;r++)fv.set(vals.subarray((ny-1-r)*nx,(ny-r)*nx),r*nx);
+ /* for each of the NFU sub-positions: the first source cell and the four B-spline weights */
+ const ph=[];for(let k=0;k<NFU;k++){const u=(k+0.5)/NFU-0.5,i0=Math.floor(u),f=u-i0,f2=f*f,f3=f2*f;ph.push([i0,(1-f)*(1-f)*(1-f)/6,(3*f3-6*f2+4)/6,(-3*f3+3*f2+3*f+1)/6,f3/6])}
+ const tmp=new Float32Array(W*ny);
+ for(let r=0;r<ny;r++){const o=r*nx;for(let X=0;X<W;X++){const i=Math.floor(X/NFU),q=ph[X%NFU],b=i+q[0];let v=0;
+   for(let t=0;t<4;t++){const j=Math.min(nx-1,Math.max(0,b-1+t));v+=fv[o+j]*q[t+1]}tmp[r*W+X]=v}}
+ const c2=N.img.getContext('2d'),id=c2.createImageData(W,H),d=id.data,lhi=Math.log1p(hi);
+ for(let Y=0;Y<H;Y++){const i=Math.floor(Y/NFU),q=ph[Y%NFU],b=i+q[0],r0=Math.min(ny-1,Math.max(0,b-1)),r1=Math.min(ny-1,Math.max(0,b)),r2=Math.min(ny-1,Math.max(0,b+1)),r3=Math.min(ny-1,Math.max(0,b+2));
+  for(let X=0;X<W;X++){const v=tmp[r0*W+X]*q[1]+tmp[r1*W+X]*q[2]+tmp[r2*W+X]*q[3]+tmp[r3*W+X]*q[4];
+   const a=meas==='leq'?(v-(lo-5))/5:v/0.6;if(!(a>0))continue;
+   const tt=meas==='leq'?(v-lo)/(hi-lo):Math.log1p(v)/lhi,col=nfRamp(Math.max(0,Math.min(1,tt))),p=(Y*W+X)*4;d[p]=col[0];d[p+1]=col[1];d[p+2]=col[2];d[p+3]=a>=1?255:Math.round(a*255)}}
+ c2.putImageData(id,0,0)}
+function nfDraw(c){if(!NF||!S.nf||!NF.meas)return;const M=NF.M,hdeg=M.ny*M.g/111.19,wdeg=M.nx*M.g/(111.19*M.cos0);
+ c.save();c.globalAlpha=S.nfOp/100;c.imageSmoothingEnabled=true;c.drawImage(NF.img,M.lon0*KX*sc+ox,-(M.lat0+hdeg)*sc+oy,wdeg*KX*sc,hdeg*sc);c.restore()}
+/* everything the stored events say about one 2 km square, under the current filters */
+function nfCell(lat,lon){if(!NF)return null;const N=NF,M=N.M,gx=Math.floor((lon-M.lon0)*111.19*M.cos0/M.g),gy=Math.floor((lat-M.lat0)*111.19/M.g);if(gx<0||gy<0||gx>=M.nx||gy>=M.ny)return null;
+ const c=gy*M.nx+gx,thr=nfThreshold();let n=0,e=0,mx=0,mi=-1,mp=null;if(!F.stOk[N.cst[c]])return{off:1};
+ for(const P of N.packs)for(let i=P.cOff[c];i<P.cOff[c+1];i++){if(!nfEvOk(P,i))continue;e+=LUT_L[P.lm[i]]*LUT_D[P.ds[i]];if(P.lm[i]>=thr)n++;if(P.lm[i]>mx){mx=P.lm[i];mi=i;mp=P}}
+ return{n,thr,leq:e>0?10*Math.log10(e/(Math.max(1,F.nSlots)*3600)):null,mx,mi,mp}}
+/* ---------- Quiet skies: a topo map whose height is quiet ---------- */
+/* Height = share of the ticked days' and hours' recorded hours with no aircraft at QT_DBA or louder, per 2 km square. It follows regions, days and
+   hours only: hiding aircraft or altitudes must never make a place look quiet. The values are smoothed like the noise picture, using only squares in
+   ticked regions (a square without data would read as silence and spread over the border). Land only: offshore has no receivers to speak of. */
+const QT_DBA=35,QT_LV=[60,75,85,90,93,96,98,99],QT_TINT=[[52,112,88,.38],[60,134,98,.53],[75,160,113,.61],[94,180,127,.68],[111,197,140,.74],[134,213,156,.79],[156,227,172,.84],[176,240,186,.88]],QT_LINE=['#5f8573','#76a78d','#87bf9f','#98d0ad','#a8e0b9','#b9ebc6','#c9f5d3','#d8ffdf'],OCI=stIndex('OC');
+/* the levels the ticked days and hours can tell apart: each is worth at least one more hour with a plane than the one above it. All 8 for the whole
+   week; on a single day an hour is 4%, so only a few are left. A level keeps its colour whichever others are drawn. */
+function qtLevels(hours){const out=[];let last=0;for(let k=QT_LV.length-1;k>=0;k--){const h=(100-QT_LV[k])/100*hours;if(h-last>=1){out.unshift(k);last=h}}return out.length?out:[0]}
+/* flight paths are laid on again at these levels only (layOver), so more levels do not make the paths heavier */
+const QT_LIFT=new Set([85,90,96,98]);
+let QMAP=null,qtSig='';
+function qtCompute(){if(!NF||!S.qt)return;const N=NF,M=N.M,U=NFU,sok=F.slotOk,use=c=>N.cst[c]!==OCI&&F.stOk[N.cst[c]];
+ const sig=sok.join('')+'|'+F.stOk.join('')+'|'+N.packs.length;if(sig===qtSig&&QMAP)return;qtSig=sig;QMAP=null;if(!F.nSlots)return;
+ let a0=1e9,b0=1e9,a1=-1,b1=-1;for(let c=0;c<N.NC;c++)if(use(c)){const x=c%M.nx,y=(c/M.nx)|0;if(x<a0)a0=x;if(x>a1)a1=x;if(y<b0)b0=y;if(y>b1)b1=y}
+ if(a1<0)return;a0-=3;b0-=3;const w=a1-a0+4,h=b1-b0+4,val=new Float32Array(w*h),wt=new Float32Array(w*h),seen=new Int32Array(TS.nslot).fill(-1);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const gx=x+a0,gy=y+b0;if(gx<0||gy<0||gx>=M.nx||gy>=M.ny)continue;const c=gy*M.nx+gx;if(!use(c))continue;let n=0;
+  for(const P of N.packs)for(let i=P.cOff[c],e=P.cOff[c+1];i<e;i++){const s=P.sl[i];if(P.lm[i]>=QT_DBA&&sok[s]&&seen[s]!==c){seen[s]=c;n++}}
+  val[y*w+x]=100*(1-n/F.nSlots);wt[y*w+x]=1}
+ const W=w*U,H=h*U,v=qtSmooth(val,w,h),g=qtSmooth(wt,w,h);for(let i=0;i<v.length;i++)v[i]=g[i]>1e-6?v[i]/g[i]:-1;
+ const dx=M.g/(111.19*M.cos0),dy=M.g/111.19;
+ QMAP={ix:qtLevels(F.nSlots),v,W,H,lon0:M.lon0+a0*dx,lat0:M.lat0+b0*dy,dx:dx/U,dy:dy/U};qtContours(QMAP)}
+/* cubic B-spline onto a grid NFU times finer (row 0 = south) */
+function qtSmooth(v,w,h){const U=NFU,W=w*U,H=h*U,t=new Float32Array(W*h),o=new Float32Array(W*H),cl=(a,m)=>a<0?0:a>=m?m-1:a,ph=[];
+ for(let k=0;k<U;k++){const u=(k+.5)/U-.5,i=Math.floor(u),f=u-i;ph.push([i,(1-f)**3/6,(3*f**3-6*f*f+4)/6,(-3*f**3+3*f*f+3*f+1)/6,f**3/6])}
+ for(let X=0;X<W;X++){const q=ph[X%U],b=((X/U)|0)+q[0],i0=cl(b-1,w),i1=cl(b,w),i2=cl(b+1,w),i3=cl(b+2,w);for(let y=0;y<h;y++){const r=y*w;t[y*W+X]=v[r+i0]*q[1]+v[r+i1]*q[2]+v[r+i2]*q[3]+v[r+i3]*q[4]}}
+ for(let Y=0;Y<H;Y++){const q=ph[Y%U],b=((Y/U)|0)+q[0],r0=cl(b-1,h)*W,r1=cl(b,h)*W,r2=cl(b+1,h)*W,r3=cl(b+2,h)*W;for(let X=0;X<W;X++)o[Y*W+X]=t[r0+X]*q[1]+t[r1+X]*q[2]+t[r2+X]*q[3]+t[r3+X]*q[4]}
+ return o}
+/* Marching squares, joined into closed loops. Points outside the ticked regions are -1, so every loop closes out there (hidden by the region
+   outline) and "at or above this level" can be filled with the even-odd rule: tint and line always agree, at any zoom. */
+function qtContours(Q){const {v,W,H}=Q,LV=Q.ix.map(k=>QT_LV[k]),nl=LV.length,B=new Uint8Array(W*H);for(let i=0;i<v.length;i++){let k=0;while(k<nl&&v[i]>=LV[k])k++;B[i]=k}
+ const L=LV.map(()=>({id:new Map(),x:[],y:[],n0:[],n1:[]}));
+ const pt=(l,k,i,vert)=>{const key=i*2+vert;let p=l.id.get(key);if(p===undefined){p=l.x.length;l.id.set(key,p);const a=v[i],b=v[vert?i+W:i+1],f=(LV[k]-a)/(b-a),X=i%W,Y=(i/W)|0;
+   l.x.push((Q.lon0+(X+.5+(vert?0:f))*Q.dx)*KX);l.y.push(-(Q.lat0+(Y+.5+(vert?f:0))*Q.dy));l.n0.push(-1);l.n1.push(-1)}return p};
+ const link=(l,a,b)=>{if(l.n0[a]<0)l.n0[a]=b;else l.n1[a]=b;if(l.n0[b]<0)l.n0[b]=a;else l.n1[b]=a};
+ for(let y=0;y<H-1;y++)for(let x=0,i=y*W;x<W-1;x++,i++){const a=B[i],b=B[i+1],c=B[i+W+1],d=B[i+W];if(a===b&&b===c&&c===d)continue;
+  for(let k=Math.min(a,b,c,d),z=Math.max(a,b,c,d);k<z;k++){const l=L[k],A=a>k,E=b>k,C=c>k,D=d>k,e=[];
+   if(A!==E)e.push(pt(l,k,i,0));if(E!==C)e.push(pt(l,k,i+1,1));if(C!==D)e.push(pt(l,k,i+W,0));if(D!==A)e.push(pt(l,k,i,1));
+   if(e.length===2)link(l,e[0],e[1]);else{const mid=(v[i]+v[i+1]+v[i+W]+v[i+W+1])/4>=LV[k];if(mid===A){link(l,e[0],e[1]);link(l,e[2],e[3])}else{link(l,e[0],e[3]);link(l,e[1],e[2])}}}}
+ Q.lines=[];Q.paths=L.map((l,k)=>{const P=new Path2D(),n=l.x.length,done=new Uint8Array(n);
+  for(let s=0;s<n;s++){if(done[s])continue;const ix=[];let p=s;while(p>=0&&!done[p]){done[p]=1;ix.push(p);p=l.n0[p]>=0&&!done[l.n0[p]]?l.n0[p]:l.n1[p]>=0&&!done[l.n1[p]]?l.n1[p]:-1}
+   if(ix.length<12)continue;/* specks */
+   let len=0,bb=[1e9,1e9,-1e9,-1e9];const q=new Float64Array(ix.length*2);ix.forEach((j,m)=>{const X=l.x[j],Y=l.y[j];q[m*2]=X;q[m*2+1]=Y;m?P.lineTo(X,Y):P.moveTo(X,Y);if(m)len+=Math.hypot(X-q[m*2-2],Y-q[m*2-1]);if(X<bb[0])bb[0]=X;if(Y<bb[1])bb[1]=Y;if(X>bb[2])bb[2]=X;if(Y>bb[3])bb[3]=Y});P.closePath();Q.lines.push({k:Q.ix[k],q,len,bb})}
+  return P});
+ Q.bands=Q.paths.map((p,k)=>{const b=new Path2D(p);if(k<nl-1)b.addPath(Q.paths[k+1]);return b});Q.lines.sort((a,b)=>b.k-a.k||b.len-a.len)}
+/* ---------- terrain and borders (src/map_layers.py) ---------- */
+/* Each region's shaded relief and border lines load after its flights are wanted, one file at a time. A dataset built before 2026-12-21 has
+   neither: its borders stay solid and the Terrain row is hidden. */
+const RELIEF={},BORDER={};let landChain=Promise.resolve();
+function landLoad(){const want=(on,files,got,take,fail)=>{if(!on||!files)return;for(const c of STATES.order.filter((c,k)=>S.states[k]&&files[c]&&!got[c])){got[c]={};
+  landChain=landChain.then(()=>loadPart(DATA+c+'/'+files[c])).then(take).then(o=>{got[c]=o}).then(()=>later(60)).catch(()=>{delete got[c];fail()})}};
+ want(S.towns,PACKS.borders,BORDER,({ab})=>borderPaths(JSON.parse(new TextDecoder().decode(new Uint8Array(ab)))),()=>{});
+ want(S.terr,PACKS.relief,RELIEF,async({meta,ab})=>({box:meta.box,img:await createImageBitmap(new Blob([ab],{type:'image/webp'}))}),()=>{S.terr=0;syncControls();sayErr('The terrain could not be loaded. Check your connection and tick Terrain again.')})}
+/* Grey where it is flat, and "hard-light" leaves that alone: slopes facing the light go paler, the others darker, on the dark map and on the
+   pale green alike. It lies over the Quiet skies tint (under it, the quietest places would hide it) and under everything else. */
+function* terrDraw(c){if(!S.terr)return;
+ for(let k=0;k<NST;k++){const R=RELIEF[STATES.order[k]];if(!S.states[k]||!R||!R.img)continue;const [w,n,dw,dh]=R.box,x=w*KX*sc+ox,y=-n*sc+oy,W=dw*KX*sc,H=dh*sc;if(x>cv.width||y>cv.height||x+W<0||y+H<0)continue;
+  c.save();c.globalAlpha=S.terrOp/100;c.globalCompositeOperation='hard-light';c.imageSmoothingEnabled=true;c.imageSmoothingQuality=W>R.img.width?'low':'high';/* enlarged: 'high' takes 3 times as long */c.setTransform(sc,0,0,sc,ox,oy);c.clip(PATH_ST[k]);c.setTransform(1,0,0,1,0,0);c.drawImage(R.img,x,y,W,H);c.restore();yield}}
+/* d: [town lines, outer lines] and, where cities are islands (the West Coast), [county lines]; each line is its first point, then steps, in thousandths of a degree */
+function borderPaths(d){const o={towns:new Path2D(),outer:new Path2D(),county:d[2]?new Path2D():null,runs:[],bb:[1e9,1e9,-1e9,-1e9]};
+ d.forEach((L,j)=>{for(const f of L){const p=new Path2D(),bb=[1e9,1e9,-1e9,-1e9];let x=0,y=0;for(let i=0;i<f.length;i+=2){x+=f[i];y+=f[i+1];const q=proj(x/1e3,y/1e3);i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1]);bb[0]=Math.min(bb[0],q[0]);bb[1]=Math.min(bb[1],q[1]);bb[2]=Math.max(bb[2],q[0]);bb[3]=Math.max(bb[3],q[1])}
+  for(let i=0;i<2;i++){o.bb[i]=Math.min(o.bb[i],bb[i]);o.bb[i+2]=Math.max(o.bb[i+2],bb[i+2])}
+  if(j)(j===1?o.outer:o.county).addPath(p);else{o.towns.addPath(p);o.runs.push({p,bb})}}});return o}
+/* Town borders are fine dashes, the same size at every zoom, so a straight one cannot be taken for a flight path; the region's edge is solid.
+   A region with county lines shows those the same way, and its city limits, in shorter dashes, only from CITY_PX pixels per degree: further out
+   they are specks. */
+const CITY_PX=800;
+function drawBorders(){if(!S.towns)return;const u=dpr/sc,near=sc>base*2;ctx.save();ctx.setTransform(sc,0,0,sc,ox,oy);
+ for(let k=0;k<NST;k++){if(!S.states[k])continue;const B=BORDER[STATES.order[k]];
+  if(!B||!B.runs){ctx.strokeStyle='rgba(235,240,235,.22)';ctx.lineWidth=Math.max(.6,dpr*.6)/sc;ctx.stroke(PATH_ST[k]);continue}
+  if(!onScreen(B.bb))continue;
+  ctx.strokeStyle='rgba(240,245,240,.5)';ctx.lineWidth=.9*u;ctx.setLineDash([4*u,3*u]);if(B.county){ctx.stroke(B.county);ctx.setLineDash([2*u,2*u])}
+  if(B.county&&sc/dpr<CITY_PX);else if(!near)ctx.stroke(B.towns);else for(const {p,bb} of B.runs)if(onScreen(bb))ctx.stroke(p);
+  ctx.setLineDash([]);ctx.strokeStyle='rgba(235,240,235,.55)';ctx.lineWidth=1.1*u;ctx.stroke(B.outer)}
+ ctx.restore()}
+/* everything except the hatched squares, for the even-odd rule (only used while the hatching is on) */
+let KNOWN=null;
+function knownPath(){if(KNOWN)return KNOWN;const p=new Path2D(),hat=(i,j)=>{const v=FLOOR.v[i*FLOOR.w+j];return v===9999||v*100>FLOOR_FT};p.rect(BB[0]-5,BB[1]-5,BB[2]-BB[0]+10,BB[3]-BB[1]+10);
+ for(let i=0;i<FLOOR.h;i++)for(let j=0;j<FLOOR.w;j++){if(!hat(i,j))continue;const s=j;while(j<FLOOR.w&&hat(i,j))j++;p.rect((FLOOR.lon0+s*FLOOR.dlon)*KX,-(FLOOR.lat0+(i+1)*FLOOR.dlat),(j-s)*FLOOR.dlon*KX,FLOOR.dlat)}
+ return KNOWN=p}
+/* the tint goes under the flight paths, the lines and their labels over them. With Noise on the tint is left out, so the two never mix colours. */
+function qtDraw(c,top){if(!S.qt||!QMAP||!NF||(!top&&S.nf))return;const clip=new Path2D();for(let k=0;k<NST;k++)if(S.states[k]&&k+1!==OCI)clip.addPath(PATH_ST[k]);
+ c.save();c.setTransform(sc,0,0,sc,ox,oy);c.clip(clip);if(S.floor)c.clip(knownPath(),'evenodd');
+ if(!top){QMAP.bands.forEach((b,k)=>{const t=QT_TINT[QMAP.ix[k]];c.fillStyle='rgba('+t[0]+','+t[1]+','+t[2]+','+Math.min(1,t[3]*S.qtOp/75)+')';c.fill(b,'evenodd')});c.restore();return}
+ c.lineJoin='round';c.globalAlpha=.4+.6*S.qtOp/100;QMAP.paths.forEach((p,j)=>{const k=QMAP.ix[j];c.strokeStyle=QT_LINE[k];c.lineWidth=(QT_LV[k]===96?1.5:1.1)*dpr/sc;c.stroke(p)});
+ c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;if(S.qtLab)qtLabels(c);c.restore()}
+/* a label may sit only where its whole width is on land in a ticked region and, with the hatching on, not hatched */
+function qtShown(px,py){const m=inv(px,py),lon=m[0]/KX,lat=-m[1],s=stateAt(lon,lat);if(!s||s===OCI||!F.stOk[s])return false;if(!S.floor)return true;const f=floorAt(lat,lon);return f!==null&&f<=FLOOR_FT}
+function qtLabels(c){const put=[],w=cv.width,h=cv.height,d=dpr;c.font='600 '+11*d+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=4*d;c.strokeStyle='rgba(15,20,17,.9)';c.lineJoin='round';
+ /* keep clear of the airport markers and their names */
+ const air=S.airp?AIR.filter(A=>!A.sk||S.states[A.sk-1]).map(A=>tw(...proj(A.lon,A.lat))):[],byAir=(x,y)=>air.some(p=>x>p[0]-26*d&&x<p[0]+62*d&&Math.abs(y-p[1])<20*d);
+ for(const {k,q,len,bb} of QMAP.lines){if(len*sc<170*d)continue;const a=tw(bb[0],bb[1]),b=tw(bb[2],bb[3]);if(b[0]<0||a[0]>w||b[1]<0||a[1]>h)continue;
+  const n=q.length/2,back=12*d;let run=0,next=Math.min(len*sc/4,90*d),px=q[0]*sc+ox,py=q[1]*sc+oy;
+  for(let i=1;i<n;i++){const x=q[i*2]*sc+ox,y=q[i*2+1]*sc+oy,step=Math.hypot(x-px,y-py);px=x;py=y;run+=step;if(run<next)continue;next=run+40*d;
+   if(x<24*d||y<14*d||x>w-24*d||y>h-14*d||put.some(p=>Math.hypot(p[0]-x,p[1]-y)<64*d))continue;
+   let i0=i,i1=i;while(i0>0&&Math.hypot(q[i0*2]*sc+ox-x,q[i0*2+1]*sc+oy-y)<back)i0--;while(i1<n-1&&Math.hypot(q[i1*2]*sc+ox-x,q[i1*2+1]*sc+oy-y)<back)i1++;
+   let r=Math.atan2(q[i1*2+1]-q[i0*2+1],q[i1*2]-q[i0*2]);if(r>Math.PI/2)r-=Math.PI;if(r<-Math.PI/2)r+=Math.PI;const ux=Math.cos(r)*15*d,uy=Math.sin(r)*15*d;
+   if(![-1,0,1].every(e=>qtShown(x+e*ux,y+e*uy)))continue;/* the loops close just outside the border: no labels from there */
+   /* on the higher (lighter) side of its line, never on the line or in a darker dip: the number always names the ground it stands on */
+   const nx=-Math.sin(r)*10*d,ny=Math.cos(r)*10*d,high=(X,Y)=>{const m=inv(X,Y),z=qtAt(-m[1],m[0]/KX);return z!==null&&z>=QT_LV[k]&&qtShown(X,Y)},side=[1,-1].find(s=>[0,-1,1].every(e=>high(x+s*nx+e*ux,y+s*ny+e*uy)));
+   if(!side)continue;const lx=x+side*nx,ly=y+side*ny;if(byAir(lx,ly)||!qtShown(x+2*side*nx,y+2*side*ny))continue;
+   put.push([lx,ly]);next=run+320*d;c.save();c.translate(lx,ly);c.rotate(r);c.strokeText(QT_LV[k]+'%',0,0);c.fillStyle='#effff2';c.fillText(QT_LV[k]+'%',0,0);c.restore()}}}
+/* the smoothed value under a point, so the number agrees with the lines on the map; null = none */
+function qtAt(lat,lon){if(!QMAP)return null;const x=Math.floor((lon-QMAP.lon0)/QMAP.dx),y=Math.floor((lat-QMAP.lat0)/QMAP.dy);if(x<0||y<0||x>=QMAP.W||y>=QMAP.H)return null;const v=QMAP.v[y*QMAP.W+x];return v<0?null:v}
+/* ---------- main roads (U.S. regions; src/prep_roads.py) ---------- */
+/* each region's roads load the first time they are wanted. Classes: 0 interstates, 1 U.S. routes, 2 state highways */
+const ROADS={},ROAD_COL=['#e9ece9','#c3cac5','#9aa39d'],ROAD_W=[2.2,1.5,1];let roadChain=Promise.resolve();
+/* fewer roads the further out: at the whole-state view the state highways tangle with the Quiet skies lines */
+const roadClasses=()=>sc<base*2?[0]:sc<base*5?[1,0]:[2,1,0];
+function roadsLoad(){if(!S.roads||!PACKS.roads)return;const todo=STATES.order.filter((c,k)=>S.states[k]&&PACKS.roads[c]&&!ROADS[c]);if(!todo.length)return;
+ for(const c of todo){ROADS[c]={};roadChain=roadChain.then(()=>loadPart(DATA+c+'/'+PACKS.roads[c])).then(({ab})=>{ROADS[c]=roadPaths(JSON.parse(new TextDecoder().decode(new Uint8Array(ab))));later(60)})
+  .catch(()=>{delete ROADS[c];S.roads=0;save();syncControls();sayErr('The main roads could not be loaded. Check your connection and tick Main roads again.')})}}
+function roadPaths(d){const o={bb:[1e9,1e9,-1e9,-1e9],cls:[0,1,2].map(()=>({p:new Path2D(),runs:[]}))};
+ for(const k in d)for(const n in d[k])for(const f of d[k][n]){const c=o.cls[k],q=new Float64Array(f.length),bb=[1e9,1e9,-1e9,-1e9];let x=0,y=0;
+  for(let i=0;i<f.length;i+=2){x+=f[i];y+=f[i+1];const p=proj(x/1e4,y/1e4);q[i]=p[0];q[i+1]=p[1];i?c.p.lineTo(p[0],p[1]):c.p.moveTo(p[0],p[1]);for(const b of [bb,o.bb]){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1])}}
+  c.runs.push({n,q,bb})}
+ return o}
+const onScreen=b=>b[2]*sc+ox>0&&b[0]*sc+ox<cv.width&&b[3]*sc+oy>0&&b[1]*sc+oy<cv.height;
+const roadsShown=()=>S.roads?STATES.order.filter((c,k)=>S.states[k]&&ROADS[c]&&ROADS[c].cls&&onScreen(ROADS[c].bb)).map(c=>ROADS[c]):[];
+/* light lines with a dark edge, so they show on the pale green as well as on the dark map; under the flight paths */
+function* drawRoads(c){const g=Math.min(1.7,.75+sc/base/14),R=roadsShown();for(const edge of [1,0])for(const k of roadClasses())for(const r of R){c.save();c.setTransform(sc,0,0,sc,ox,oy);c.lineJoin=c.lineCap='round';
+  c.strokeStyle=edge?'rgba(12,17,14,.62)':ROAD_COL[k];c.lineWidth=(ROAD_W[k]*g+(edge?1.6:0))*dpr/sc;c.stroke(r.cls[k].p);c.restore();yield}}
+/* number signs. Their places are chosen once for each finished picture and then move with the map, so they do not jump about in a drag. */
+let signs=[],signsFor=null;
+function placeSigns(boxes){const d=dpr,put=[],near=new Map();ctx.font='700 '+10*d+'px system-ui,sans-serif';
+ if(S.airp)for(const A of AIR){if(A.sk&&!S.states[A.sk-1])continue;const q=tw(...proj(A.lon,A.lat));boxes.push([q[0]-8*d,q[1]-9*d,q[0]+38*d,q[1]+9*d])}
+ for(const k of roadClasses().reverse())for(const r of roadsShown())for(const {n,q,bb} of r.cls[k].runs){if(!onScreen(bb))continue;let run=1e9,lx=0,ly=0;
+  for(let i=0;i<q.length;i+=2){const x=q[i]*sc+ox,y=q[i+1]*sc+oy;if(i)run+=Math.hypot(x-lx,y-ly);lx=x;ly=y;if(run<40*d||x<20*d||y<20*d||x>cv.width-20*d||y>cv.height-20*d)continue;
+   const w=Math.max(17*d,ctx.measureText(n).width+8*d),h=15*d,b=[x-w/2-3*d,y-h/2-3*d,x+w/2+3*d,y+h/2+3*d],same=near.get(k+':'+n)||[];
+   if(same.some(o=>Math.hypot(o.x-x,o.y-y)<260*d)||put.some(o=>Math.hypot(o.x-x,o.y-y)<60*d)||boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;
+   const s={k,n,w,h,x,y,X:q[i],Y:q[i+1]};run=0;put.push(s);same.push(s);near.set(k+':'+n,same);boxes.push(b)}}
+ return put}
+function drawSigns(boxes){if(!S.roads){signs=[];signsFor=null;return}if(signsFor!==sview){signs=placeSigns(boxes);signsFor=sview}const d=dpr;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 '+10*d+'px system-ui,sans-serif';
+ for(const s of signs){const x=s.X*sc+ox,y=s.Y*sc+oy,i=s.k===0;ctx.beginPath();ctx.roundRect(x-s.w/2,y-s.h/2,s.w,s.h,s.k===2?s.h/2:3*d);ctx.fillStyle=i?'#2b5c9e':'#f1f3f0';ctx.fill();ctx.lineWidth=1.2*d;ctx.strokeStyle=i?'#fff':'#1a211d';ctx.stroke();ctx.fillStyle=i?'#fff':'#1a211d';ctx.fillText(s.n,x,y+.5*d)}}
+/* ---------- regions that are not loaded: an outline, the name and a Load button ---------- */
+const REGB={},REGP={},REG_STEP=6;let REGD=null,regFor=null;
+const notLoaded=()=>STATES.order.filter((c,k)=>PACKS.states[c]&&(!S.states[k]||!PK[c].fl));
+/* a wide line round every town, then the towns filled again on top, so only the outer edge is left */
+function* drawOutlines(c){for(const code of notLoaded()){const p=PATH_ST[STATES.order.indexOf(code)];c.save();c.setTransform(sc,0,0,sc,ox,oy);c.lineJoin='round';c.strokeStyle='#6f8177';c.lineWidth=2.6*dpr/sc;c.stroke(p);c.fillStyle='#161d19';c.fill(p);c.strokeStyle='#161d19';c.lineWidth=.8*dpr/sc;c.stroke(p);c.restore();yield}}
+/* how far each spot of a coarse grid is from the edge of its region */
+function regDist(){const w=Math.ceil(STATES.w/REG_STEP),h=Math.ceil(STATES.h/REG_STEP),id=new Uint8Array(w*h),d=new Float32Array(w*h).fill(1e3);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)id[y*w+x]=STMASK[Math.min(STATES.h-1,y*REG_STEP)*STATES.w+Math.min(STATES.w-1,x*REG_STEP)];
+ const at=(x,y,i,dx,dy,c)=>{const X=x+dx,Y=y+dy,j=Y*w+X;d[i]=Math.min(d[i],X<0||Y<0||X>=w||Y>=h||id[j]!==id[i]?c:d[j]+c)};
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;at(x,y,i,-1,0,1);at(x,y,i,0,-1,1);at(x,y,i,-1,-1,1.4);at(x,y,i,1,-1,1.4)}
+ for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;at(x,y,i,1,0,1);at(x,y,i,0,1,1);at(x,y,i,1,1,1.4);at(x,y,i,-1,1,1.4)}
+ return{w,h,id,d}}
+/* a label goes where its region has the most room inside the window, off the loaded regions and clear of the panels, the map buttons and the crosshair; with too little room it waits until you zoom in */
+function placeRegs(){if(!STMASK)return;if(!REGD)REGD=regDist();const R=REGD,cell=REG_STEP*STATES.dlat*sc/dpr,W=cv.width/dpr,H=cv.height/dpr,best={},wide=!phone(),L=S.open.pL&&wide?$('pL').offsetWidth:0,Z=W-(S.open.pR&&wide?$('pR').offsetWidth:0),cross=aiming()?aimAt():null,
+  on=[false,...STATES.order.map((c,k)=>!!S.states[k]&&PK[c].fl&&c!=='OC')],half=STATES.order.map(c=>Math.round((sname(c).length*4+8)/(REG_STEP*STATES.dlon*KX*sc/dpr)));
+ for(let y=0;y<R.h;y++){const py=(-(STATES.lat0+(y+.5)*REG_STEP*STATES.dlat)*sc+oy)/dpr;if(py<60||py>H-60)continue;for(let x=0;x<R.w;x++){const v=R.id[y*R.w+x];if(!v)continue;const px=((STATES.lon0+(x+.5)*REG_STEP*STATES.dlon)*KX*sc+ox)/dpr;
+  if(px<L||px>Z||(px>Z-235&&py>H-245)||(cross&&Math.abs(px-cross[0])<165&&py>cross[1]-45&&py<cross[1]+105))continue;
+  const e=half[v-1];if(on[R.id[y*R.w+Math.max(0,x-e)]]||on[R.id[y*R.w+Math.min(R.w-1,x+e)]])continue;
+  const room=Math.min(R.d[y*R.w+x]*cell,(px-L)*.8,(Z-px)*.8,py-40,H-40-py);if(!best[v]||room>best[v][0])best[v]=[room,px,py]}}
+ const want=new Set(notLoaded()),put=[],room=k=>(best[k+1]||[0])[0];
+ STATES.order.map((c,k)=>[c,k]).sort((a,b)=>room(b[1])-room(a[1])).forEach(([c,k])=>{let b=REGB[c];const p=best[k+1],hw=sname(c).length*4+8;
+  if(!want.has(c)||!p||p[0]<15||put.some(o=>Math.abs(o[0]-p[1])<o[2]+hw&&Math.abs(o[1]-p[2])<40)){if(b)b.hidden=true;REGP[c]=null;return}put.push([p[1],p[2],hw]);
+  if(!b){b=REGB[c]=document.createElement('button');$('regs').appendChild(b);b.onclick=()=>{if(S.states[k]&&PK[c].ok!==false)return;PK[c].ok=null;S.states[k]=1;stChanged()}}
+  const bad=PK[c].ok===false,busy=!!S.states[k]&&!bad,size=mb(PACKS.states[c].bytes),text=busy?'Loading...':bad?'Not loaded. Try again':'Load '+size;
+  b.className=busy?'busy':'';b.innerHTML='<b>'+esc(sname(c))+'</b><span>'+text+'</span>';b.setAttribute('aria-label',busy?'Loading '+sname(c):'Load '+sname(c)+', '+size);b.hidden=false;REGP[c]=[(p[1]*dpr-ox)/sc,(p[2]*dpr-oy)/sc]})}
+/* places are chosen once for each finished picture; in between the labels move with the map */
+function moveRegs(){if(!sview)return;if(regFor!==sview){regFor=sview;placeRegs()}for(const c in REGB){const p=REGP[c];if(p&&!REGB[c].hidden)REGB[c].style.transform='translate('+(p[0]*sc+ox)/dpr+'px,'+(p[1]*sc+oy)/dpr+'px) translate(-50%,-50%)'}}
+/* a scroll over a label zooms the map under it */
+$('regs').addEventListener('wheel',e=>{e.preventDefault();cv.dispatchEvent(new WheelEvent('wheel',e))},{passive:false});
+/* ---------- drawing ---------- */
+/* Flight paths add light, which shows on the dark map but not on the pale green of Quiet skies. Over that tint they are drawn on their own
+   see-through canvas first and laid on as solid colour: once everywhere, then once more from each line upward, so thin lines get stronger as the ground gets lighter and busy,
+   dark areas stay as they were. */
+let overCv=null;
+function* layOver(c,pic){c.drawImage(pic,0,0);for(let k=0;k<QMAP.ix.length;k++){if(!QT_LIFT.has(QT_LV[QMAP.ix[k]]))continue;yield;c.save();c.setTransform(sc,0,0,sc,ox,oy);c.clip(QMAP.paths[k],'evenodd');c.setTransform(1,0,0,1,0,0);c.drawImage(pic,0,0);c.restore()}}
+function overCtx(){if(!overCv)overCv=document.createElement('canvas');overCv.width=cv.width;overCv.height=cv.height;return overCv.getContext('2d')}
+let scene=document.createElement('canvas'),back=document.createElement('canvas'),sview=null,idle=0;
+/* Draws the whole map picture on a spare canvas, pausing at every `yield`, and shows it only when it is complete.
+   renderScene runs it in one go; renderGo runs it in short slices, so a finger can interrupt it. */
+const SLICE_TRIPS=400;
+function* sceneSteps(){pickInvalidate();back.width=cv.width;back.height=cv.height;const c=back.getContext('2d');
+ c.fillStyle='#0b0f0c';c.fillRect(0,0,back.width,back.height);
+ c.save();c.setTransform(sc,0,0,sc,ox,oy);c.fillStyle='#0f1411';c.fill(PATH_ALL);c.setTransform(1,0,0,1,0,0);yield* drawOutlines(c);nfDraw(c);yield;qtDraw(c,false);yield;yield* terrDraw(c);yield* drawRoads(c);
+ if(S.lines){const over=S.qt&&QMAP&&!S.nf,g=over?overCtx():c;g.lineJoin='round';g.lineWidth=Math.max(0.8,dpr*1.0);const a=lineAlpha();g.globalCompositeOperation='lighter';
+  /* the path runs on from one slice to the next, so the picture is the same however it is sliced */
+  for(let b=0;b<4;b++){g.strokeStyle='rgba('+COL[b]+','+a+')';g.beginPath();let lt=-1,nb=0;
+   const seg=(ti,s,e)=>{if(ti!==lt){lt=ti;if(++nb%12===0){g.stroke();g.beginPath()}}for(let i=s;i<=e;i++){const px=PX[i]*sc+ox,py=PY[i]*sc+oy;i===s?g.moveTo(px,py):g.lineTo(px,py)}};
+   for(let k=0;k<NT;k+=SLICE_TRIPS){eachSegRange(k,Math.min(NT,k+SLICE_TRIPS),b,seg);yield}g.stroke()}
+  g.globalCompositeOperation='source-over';if(over)yield* layOver(c,g.canvas)}
+ yield;qtDraw(c,true);
+ if(S.floor)drawFloor(c);
+ c.restore();[scene,back]=[back,scene];sview={sc,ox,oy};draw()}
+function renderScene(){if(!loaded)return;stopRedraw();for(const _ of sceneSteps());}
+let drawJob=0;
+function drawSoon(){if(!drawJob)drawJob=requestAnimationFrame(()=>{drawJob=0;draw()})}
+function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0b0f0c';ctx.fillRect(0,0,cv.width,cv.height);
+ if(sview){const k=sc/sview.sc;ctx.drawImage(scene,ox-sview.ox*k,oy-sview.oy*k,scene.width*k,scene.height*k)}
+ drawBorders();
+ const z=sc/base;drawPicked();ovDrawBox();
+ const boxes=[];if(S.names){ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const t of labelOrder){if(!S.states[t.sk-1])continue;const maj=isMajor(t);if(z<(maj?5:10))continue;const px=Math.max(10,Math.min(15,8+z*.9))*dpr;
+   const q=tw(t.c[0],t.c[1]);if(q[0]<0||q[1]<0||q[0]>cv.width||q[1]>cv.height)continue;
+   ctx.font=(maj?'600 ':'400 ')+px+'px system-ui,sans-serif';const w=ctx.measureText(t.name).width,bx=[q[0]-w/2,q[1]-px/2,q[0]+w/2,q[1]+px/2];
+   if(boxes.some(o=>bx[0]<o[2]&&bx[2]>o[0]&&bx[1]<o[3]&&bx[3]>o[1]))continue;boxes.push(bx);
+   ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(15,20,17,.85)';ctx.strokeText(t.name,q[0],q[1]);ctx.fillStyle=maj?'#fff':'#cfd8d1';ctx.fillText(t.name,q[0],q[1])}}
+ drawSigns(boxes);
+ if(S.airp){ctx.textAlign='left';ctx.textBaseline='middle';for(const A of AIR){if(A.sk&&!S.states[A.sk-1])continue;const p=proj(A.lon,A.lat),q=tw(p[0],p[1]),r=5*dpr;
+   if(q[0]<0||q[1]<0||q[0]>cv.width||q[1]>cv.height)continue;
+   ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(q[0],q[1]-r);ctx.lineTo(q[0]+r,q[1]+r*.8);ctx.lineTo(q[0]-r,q[1]+r*.8);ctx.closePath();ctx.fill();
+   if(z>=2){ctx.font='600 '+11*dpr+'px system-ui,sans-serif';ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(15,20,17,.9)';const lab=A.id.replace(/^K/,'');ctx.strokeText(lab,q[0]+r+3*dpr,q[1]);ctx.fillStyle='#fff';ctx.fillText(lab,q[0]+r+3*dpr,q[1])}}}
+ for(const i of AIRSET){const A=AIR[i],p=proj(A.lon,A.lat),q=tw(p[0],p[1]);ctx.beginPath();ctx.arc(q[0],q[1],9*dpr,0,7);ctx.lineWidth=2.5*dpr;ctx.strokeStyle='#7cc795';ctx.stroke();
+  ctx.font='700 '+12*dpr+'px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=3.5*dpr;ctx.strokeStyle='rgba(15,20,17,.95)';const lab=A.id.replace(/^K/,'');ctx.strokeText(lab,q[0]+13*dpr,q[1]);ctx.fillStyle='#7cc795';ctx.fillText(lab,q[0]+13*dpr,q[1])}
+ drawMe();drawHeld();moveRegs();aimSoon()}
+/* a spot held with a click: a pink ring with a white centre. Both marks are left out of saved pictures. */
+function drawHeld(){if(!held||!FP||snapping)return;const p=proj(FP.lon,FP.lat),q=tw(p[0],p[1]);
+ ctx.beginPath();ctx.arc(q[0],q[1],9*dpr,0,7);ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(15,20,17,.9)';ctx.stroke();ctx.lineWidth=2*dpr;ctx.strokeStyle='#ff7ab8';ctx.stroke();
+ ctx.beginPath();ctx.arc(q[0],q[1],3*dpr,0,7);ctx.fillStyle='#fff';ctx.fill()}
+/* your location, after My location was used: a blue dot. It is never saved or sent. */
+let ME=null;
+function drawMe(){if(!ME||snapping)return;const p=proj(ME.lon,ME.lat),q=tw(p[0],p[1]);ctx.beginPath();ctx.arc(q[0],q[1],7*dpr,0,7);ctx.fillStyle='#2f8cff';ctx.fill();ctx.lineWidth=2.5*dpr;ctx.strokeStyle='#fff';ctx.stroke()}
+/* line brightness: the step value is logarithmic, middle = 8% opacity, ends 1.6% and 40% */
+const lineAlpha=()=>1.6*Math.pow(25,S.bright/100)/100;
+/* Redraws after the first run in slices (see sceneSteps). The banner shows only when the last redraw took long (over 250 ms of work).
+   Work times are kept in window.QS_RT (ms, newest last) for finding slow controls. */
+const REDRAW_MSG='Redrawing the map...';let lastRender=0,redrawTok=0,redrawing=false,owed=false;window.QS_RT=[];
+/* A redraw never runs while a finger or the mouse button is down: the last picture slides along instead.
+   It starts SETTLE ms after the last finger lifts, and a new touch stops it (then it is owed, and starts again after that touch). */
+const SETTLE=320,SLICE_MS=10,touching=()=>PTS.size>0;
+function stopRedraw(){redrawTok++;redrawing=false;clearTimeout(idle);idle=0;if($('loadbar').textContent===REDRAW_MSG)say('')}
+function holdRedraw(){if(redrawing||idle)owed=true;stopRedraw()}
+function settle(){if(owed||!sview||sview.sc!==sc||sview.ox!==ox||sview.oy!==oy)later(SETTLE)}
+function renderGo(){stopRedraw();if(!loaded)return;if(touching()){owed=true;return}
+ owed=false;redrawing=true;const tok=redrawTok,v=[sc,ox,oy,cv.width,cv.height],steps=sceneSteps();let work=0;
+ if(lastRender>250&&!$('loadbar').className)say(REDRAW_MSG);
+ const slice=()=>{if(tok!==redrawTok)return;
+  /* the view moved without asking for a redraw: start again rather than mix two views */
+  if(v[0]!==sc||v[1]!==ox||v[2]!==oy||v[3]!==cv.width||v[4]!==cv.height){later();return}
+  const t0=performance.now();let done=false;while(!done&&performance.now()-t0<SLICE_MS)done=steps.next().done;work+=performance.now()-t0;
+  if(!done){setTimeout(slice,0);return}
+  lastRender=work;QS_RT.push(Math.round(work));if(QS_RT.length>200)QS_RT.shift();stopRedraw()};
+ slice()}
+function later(ms){stopRedraw();if(touching()){owed=true;return}idle=setTimeout(renderGo,ms||140)}
+/* ---------- flights by day (card in Stats) ---------- */
+/* Counts recorded flights that came within r (map units = degrees) of (cx,cy) while in a ticked altitude band, state and hour, for aircraft ticked in Controls.
+   Every local day is counted whether or not it is ticked in the day filter (unticked days are only dimmed). A flight is counted once, on the day it first qualifies. */
+function countByDay(cx,cy,r){const out=new Array(ND).fill(0),al=F.useA?PA:PM,hr=S.hours,bon=F.bon,so=F.stOk,ew=eastScale(-cy),rx=r/ew;tripBoxes();
+ for(let ti=0;ti<NT;ti++){if(!F.fok[ti])continue;if(TBX[ti*4]>cx+rx||TBX[ti*4+2]<cx-rx||TBX[ti*4+1]>cy+r||TBX[ti*4+3]<cy-r)continue;
+  near:for(let k=QF0[ti],kz=QF0[ti+1];k<kz;k++){const q=ORD[k],s0=QS[q],e0=s0+QN[q]-1;for(let i=s0;i<=e0;i++){const sl=PSL[i];if(!hr[TS.slotHour[sl]]||!so[PST[i]]||!bon[bandOf100(al[i])])continue;
+   const ax=(PX[i]-cx)*ew,ay=PY[i]-cy;let d;
+   if(i<e0){const bx=(PX[i+1]-cx)*ew,by=PY[i+1]-cy;if((ax>r&&bx>r)||(ax<-r&&bx<-r)||(ay>r&&by>r)||(ay<-r&&by<-r))continue;
+    const vx=bx-ax,vy=by-ay,vv=vx*vx+vy*vy,u=vv?Math.max(0,Math.min(1,-(ax*vx+ay*vy)/vv)):0;d=Math.hypot(ax+u*vx,ay+u*vy)}
+   else d=Math.hypot(ax,ay);
+   if(d<=r){out[TS.slotDay[sl]]++;break near}}}}
+ return out}
+/* trip bounding boxes (map units), rebuilt when more flights have been loaded; lets countByDay skip every flight that is nowhere near the circle */
+let TBX=null,TBN=0;
+function tripBoxes(){if(TBX&&TBN===NP)return;TBX=new Float32Array(NT*4);TBN=NP;
+ for(let ti=0;ti<NT;ti++){let a=1e9,b=1e9,c=-1e9,d=-1e9;eachPiece(ti,(s,e)=>{for(let i=s;i<=e;i++){const x=PX[i],y=PY[i];if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y}});TBX[ti*4]=a;TBX[ti*4+1]=b;TBX[ti*4+2]=c;TBX[ti*4+3]=d}}
+function dcPlace(c){const m=proj(c.lon,c.lat),tn=townAt(m[0],m[1]);return tn?tn.name+(tn.st?', '+tn.st:''):'the pointed spot'}
+function dayCardUpdate(){ovSoon();if(!loaded||!S.open.pR||!S.pacc.byday)return;const km=S.dc.km;
+ document.querySelectorAll('#dcKm button[data-km]').forEach(b=>b.classList.toggle('on',+b.dataset.km===km));
+ const c=FP;
+ if(!c){$('dcWhere').textContent='Point at the map';$('dcBars').innerHTML='';$('dcNote').textContent='';return}
+ const m=proj(c.lon,c.lat),n=countByDay(m[0],m[1],km/111.19),mx=Math.max(1,...n),tot=n.reduce((a,b)=>a+b,0);
+ $('dcWhere').textContent='Within '+km+' km of '+dcPlace(c)+(FP?' ('+c.lat.toFixed(3)+' N, '+Math.abs(c.lon).toFixed(3)+' W)':' (town centre)');
+ $('dcBars').innerHTML=TS.dayLabels.map((l,i)=>'<div class="dcr'+(/^(Sat|Sun)/.test(l)?' we':'')+(S.days[i]?'':' off')+'"><span>'+l+(TS.dayHours[i]!==24?' <span class="muted">('+TS.dayHours[i]+' h)</span>':'')+'</span><span class="bar"><i style="width:'+(100*n[i]/mx)+'%"></i></span><b>'+n[i].toLocaleString()+'</b></div>').join('');
+ const fl=floorAt(c.lat,c.lon),dq=fl===null?'No aircraft recorded near here: counts are unknown, not zero.':fl>FLOOR_FT?'Low flights are missing here (hatched): low-altitude counts are too small.':'';
+ $('dcNote').innerHTML='<b>'+tot.toLocaleString()+'</b> recorded flights, with the ticked altitudes, aircraft, regions and hours. Orange = weekend. Partial days are not like for like.'+(dq?'<br><span style="color:#ffb347">'+dq+'</span>':'')}
+/* ---------- flights over this spot (in This spot, Philip 2026-12-20 and 21) ----------
+   Every recorded flight that crossed a square centred on the spot (1.5, 5 or 10 km a side) in one local hour, or in the ticked hours, on the ticked
+   days, with the ticked regions, altitudes and aircraft. Worked out here from the loaded flights; nothing is stored for it. A flight is listed once,
+   at the first point where it crossed; its direction is the heading of that stretch, rounded to 8 compass points from true north. */
+const DIR8=['N','NE','E','SE','S','SW','W','NW'],ARR8=['\u2191','\u2197','\u2192','\u2198','\u2193','\u2199','\u2190','\u2196'];
+let OV=[],ovJob=0,ovAllRows=0;const OVOPEN=new Set();
+function ovSoon(){if(ovJob)return;ovJob=requestAnimationFrame(()=>{ovJob=0;overUpdate()})}
+/* does the stretch a-b touch the box? (Liang-Barsky) */
+function segBox(ax,ay,bx,by,x0,y0,x1,y1){let t0=0,t1=1;const dx=bx-ax,dy=by-ay,P=[-dx,dx,-dy,dy],Q=[ax-x0,x1-ax,ay-y0,y1-ay];
+ for(let k=0;k<4;k++){const p=P[k],q=Q[k];if(p===0){if(q<0)return false;continue}const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r}else{if(r<t0)return false;if(r<t1)t1=r}}return true}
+/* map units: x = lon * KX (east), y = -lat (south), so the bearing from north is atan2(dx, -dy) */
+const dir8=(dx,dy)=>Math.round((((Math.atan2(dx,-dy)*180/Math.PI)+360)%360)/45)%8;
+function flightsOver(cx,cy,h,hour){const out=[],al=F.useA?PA:PM,bon=F.bon,so=F.stOk,dy=S.days,hs=S.hours,ew=eastScale(-cy),x0=cx-h/ew,x1=cx+h/ew,y0=cy-h,y1=cy+h;tripBoxes();
+ const ok=i=>{const sl=PSL[i];return so[PST[i]]&&bon[bandOf100(al[i])]&&dy[TS.slotDay[sl]]&&(hour<0?hs[TS.slotHour[sl]]:TS.slotHour[sl]===hour)};
+ for(let ti=0;ti<NT;ti++){if(!F.fok[ti])continue;if(TBX[ti*4]>x1||TBX[ti*4+2]<x0||TBX[ti*4+1]>y1||TBX[ti*4+3]<y0)continue;let hit=-1,dx=0,dyy=0;
+  pieces:for(let k=QF0[ti],kz=QF0[ti+1];k<kz;k++){const q=ORD[k],s0=QS[q],e0=s0+QN[q]-1;
+   for(let i=s0;i<=e0;i++){if(!ok(i))continue;
+    if(i<e0){if(segBox(PX[i],PY[i],PX[i+1],PY[i+1],x0,y0,x1,y1)){hit=i;dx=PX[i+1]-PX[i];dyy=PY[i+1]-PY[i];break pieces}}
+    else if(PX[i]>=x0&&PX[i]<=x1&&PY[i]>=y0&&PY[i]<=y1){hit=i;if(i>s0){dx=PX[i]-PX[i-1];dyy=PY[i]-PY[i-1]}break pieces}}}
+  if(hit<0)continue;const sl=PSL[hit];out.push({ti,d:TS.slotDay[sl],h:TS.slotHour[sl],alt:al[hit]*100,dir:dx||dyy?dir8(dx*ew,dyy):-1})}
+ return out}
+const ovTypeName=ti=>PACKS.typeNames[TTY[ti]]||PACKS.types[TTY[ti]]||'Unknown type';
+const ovHourLabel=()=>S.ov.h<0?(hoursLabel()==='All hours'?'All hours':hoursLabel()):mil(S.ov.h)+'\u2013'+mil(S.ov.h+1);
+function ovDirCounts(fs){const c=new Array(8).fill(0);for(const f of fs)if(f.dir>=0)c[f.dir]++;return c}
+function ovRose(c){const mx=Math.max(1,...c);let s='<circle r="52" fill="none" stroke="#323b35"/><circle r="26" fill="none" stroke="#323b3588"/>';
+ c.forEach((n,i)=>{const a=(i*45-90)*Math.PI/180,L=8+44*n/mx;if(n)s+='<line x1="0" y1="0" x2="'+(Math.cos(a)*L).toFixed(1)+'" y2="'+(Math.sin(a)*L).toFixed(1)+'" stroke="#7cc795" stroke-width="'+Math.max(2,10*n/mx).toFixed(1)+'" stroke-linecap="round"/>';
+  if(i%2===0)s+='<text x="'+(Math.cos(a)*58).toFixed(1)+'" y="'+(Math.sin(a)*58+3).toFixed(1)+'" fill="#9aa89e" font-size="10" text-anchor="middle">'+DIR8[i]+'</text>'});
+ $('ovRose').innerHTML=s+'<circle r="3" fill="#ff7ab8"/>'}
+const ovDirText=c=>c.map((n,i)=>[n,i]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).map(([n,i])=>ARR8[i]+' '+DIR8[i]+' '+n.toLocaleString());
+function ovSet(id,v){const e=$(id);if(e.innerHTML!==v)e.innerHTML=v}
+function overUpdate(){if(!loaded||!S.open.pR||!S.pacc.spot)return;
+ $('ovHour').textContent=ovHourLabel();$('ovAll').classList.toggle('on',S.ov.h<0);
+ document.querySelectorAll('#ovKm button').forEach(b=>b.classList.toggle('on',+b.dataset.km===S.ov.km));document.querySelectorAll('#ovSort button').forEach(b=>b.classList.toggle('on',b.dataset.s===S.ov.sort));
+ const c=FP,town=c&&spotTown(c.lon,c.lat),blank=m=>{OV=[];$('ovWhere').textContent=m;$('ovN').innerHTML='&mdash;';$('ovDirs').textContent='';ovRose(new Array(8).fill(0));clearTimeout(ovT);$('ovNote').textContent='';ovList()};
+ if(!c)return blank('Point at the map, or click to hold a spot');
+ if(!town)return blank('');
+ if(!S.states[town.sk-1])return blank(sname(STATES.order[town.sk-1])+' is not loaded. Use Load on the map');
+ const m=proj(c.lon,c.lat);OV=flightsOver(m[0],m[1],S.ov.km/2/111.19,S.ov.h);
+ $('ovWhere').textContent=S.ov.km+' km square \u00b7 '+daysLabel();
+ const n=OV.length,dc=ovDirCounts(OV);ovRose(dc);
+ $('ovN').innerHTML=n.toLocaleString()+' <small>flight'+(n===1?'':'s')+'</small>';$('ovDirs').innerHTML=ovDirText(dc).slice(0,4).join('<br>');
+ const fl=floorAt(c.lat,c.lon);
+ $('ovNote').innerHTML='Direction: where the plane was heading as it crossed the square (8 points, from true north). Times are to the hour: the data records the hour, not the minute.'+
+  (fl===null?'<br><span style="color:#ffb347">No aircraft recorded nearby: the list may be empty because nothing was recorded, not because nothing flew.</span>':fl>FLOOR_FT?'<br><span style="color:#ffb347">Low flights are missing here (hatched): small planes and helicopters flying low may not be listed.</span>':'');
+ clearTimeout(ovT);if(aim)ovT=setTimeout(ovList,350);else ovList()}
+function ovRow(f,showType,same){const ti=f.ti,a=ACFT.get(TIC[ti])||[],o=apCode(TO[ti]),l=apCode(TL[ti]),who=[a[3]&&a[3]!=='Owner not shown'?a[3]:'',a[0]&&a[0]!=='withheld'?a[0]:''].filter(Boolean)[0]||'';
+ return '<div class="ovf'+(ti===SEL?' cur':'')+'" data-ti="'+ti+'" role="button" tabindex="0" aria-label="Show this flight"><span>'+esc(TS.dayLabels[f.d])+'<br><span class="muted">'+mil(f.h)+'</span></span>'+
+  '<span class="ar">'+(f.dir>=0?'<b>'+ARR8[f.dir]+'</b><br><span class="muted">'+DIR8[f.dir]+'</span>':'<span class="muted">?</span>')+'</span>'+
+  '<span class="w">'+(showType?'<b>'+esc(ovTypeName(ti))+'</b> \u00b7 ':'')+f.alt.toLocaleString()+' ft'+(who?' \u00b7 '+esc(who):'')+(same>1?'<span class="same">same aircraft \u00d7'+same+'</span>':'')+
+  '<br><span class="muted">'+(o&&l?esc(o)+' \u2192 '+esc(l):o?'From '+esc(o):l?'To '+esc(l):'Route not determined')+'</span></span></div>'}
+function ovThumb(tt,ti){const tc=PACKS.types[tt]||'',th=window.QS_THUMBS&&window.QS_THUMBS[tc];
+ if(tc&&!window.QS_THUMBS&&thumbsState===0)loadThumbs(ovList);
+ return '<div class="ovth">'+(th?'<img alt="" src="'+th[0]+'">':'<span class="np">'+(thumbsState===1?'Loading photo...':'No photo')+'</span>')+
+  '<span class="cap"><b>'+esc(ovTypeName(ti))+'</b><br><span class="muted">'+esc(GROUPS[TG[ti]])+(tc?' \u00b7 '+esc(tc):'')+'</span>'+(th?'<br><span class="muted">Photo: '+esc(th[1])+', <span style="white-space:nowrap">'+esc(th[2])+'</span></span>':'')+'</span></div>'}
+const ovByTime=(a,b)=>a.d-b.d||a.h-b.h||a.ti-b.ti;
+const ovCap=()=>[5,200,1e9][ovAllRows],ovBtn=(n,w)=>n>ovCap()?'<button id="ovMore">'+(ovAllRows||n<=200?'Show all '+n.toLocaleString():'Show 200 of '+n.toLocaleString())+' '+w+'</button>':ovAllRows?'<button id="ovMore">Show fewer</button>':'',ovMoreWire=n=>{const b=$('ovMore');if(b)b.onclick=()=>{ovAllRows=n>ovCap()?(ovAllRows||n<=200?2:1):0;ovList()}};
+let ovT=0;
+function ovList(){const L=$('ovList');if(!held&&!aim){L.innerHTML='<p class="muted">Click the map to hold a spot and list its flights.</p>';$('ovNote').innerHTML='';return}if(!OV.length){L.innerHTML=FP?'<p class="muted">No recorded flights crossed this square '+(S.ov.h<0?'in the ticked hours':'in this hour')+'.</p>':'';return}
+ const tails=new Map();for(const f of OV)tails.set(TIC[f.ti],(tails.get(TIC[f.ti])||0)+1);const same=f=>TIC[f.ti]?tails.get(TIC[f.ti]):1;
+ if(S.ov.sort==='time'){const all=OV.slice().sort(ovByTime),cap=ovCap();
+  L.innerHTML=all.slice(0,cap).map(f=>ovRow(f,true,same(f))).join('')+ovBtn(all.length,'flights');
+  ovMoreWire(all.length);return}
+ const by=new Map();for(const f of OV){const k=TTY[f.ti];if(!by.has(k))by.set(k,[]);by.get(k).push(f)}
+ L.innerHTML=[...by.entries()].sort((a,b)=>b[1].length-a[1].length||ovTypeName(a[1][0].ti).localeCompare(ovTypeName(b[1][0].ti))).slice(0,ovCap()).map(([k,arr])=>{const ti=arr[0].ti,lo=Math.min(...arr.map(f=>f.alt)),hi=Math.max(...arr.map(f=>f.alt)),op=OVOPEN.has(k);
+  return '<details class="ovt" data-t="'+k+'"'+(op?' open':'')+'><summary><span class="nm">'+esc(ovTypeName(ti))+'</span><span class="ct">\u00d7'+arr.length.toLocaleString()+'</span><span class="sub"><span>'+esc(GROUPS[TG[ti]])+'</span><span>'+ovDirText(ovDirCounts(arr)).join(' ')+'</span><span>'+(lo===hi?lo.toLocaleString():lo.toLocaleString()+'\u2013'+hi.toLocaleString())+' ft</span></span></summary>'+
+   (op?ovThumb(k,ti)+arr.slice().sort(ovByTime).map(f=>ovRow(f,false,same(f))).join(''):'')+'</details>'}).join('')+ovBtn(by.size,'types');ovMoreWire(by.size);
+ L.querySelectorAll('details.ovt').forEach(d=>d.addEventListener('toggle',()=>{const k=+d.dataset.t;if(d.open===OVOPEN.has(k))return;d.open?OVOPEN.add(k):OVOPEN.delete(k);ovList()}))}
+function ovMark(){document.querySelectorAll('#ovList .ovf').forEach(e=>e.classList.toggle('cur',+e.dataset.ti===SEL))}
+/* the sampled square, drawn on the map while the card is open */
+function ovDrawBox(){if(!FP||!S.open.pR||!S.pacc.spot||snapping)return;const m=proj(FP.lon,FP.lat),h=S.ov.km/2/111.19,w=h/eastScale(FP.lat),a=tw(m[0]-w,m[1]-h),b=tw(m[0]+w,m[1]+h);
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.lineWidth=3.5*dpr;ctx.strokeStyle='rgba(11,15,12,.7)';ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);ctx.lineWidth=1.6*dpr;ctx.strokeStyle='#ff7ab8';ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);ctx.restore()}
+function ovWire(){const step=k=>{const hs=S.hours.map((v,h)=>v?h:-1).filter(h=>h>=0);S.ov.h=S.ov.h<0?(hs.length?hs[0]:12):(S.ov.h+k+24)%24;save();overUpdate()};
+ $('ovPrev').onclick=()=>step(-1);$('ovNext').onclick=()=>step(1);$('ovAll').onclick=()=>{S.ov.h=-1;save();overUpdate()};
+ document.querySelectorAll('#ovKm button').forEach(b=>b.onclick=()=>{S.ov.km=+b.dataset.km;save();overUpdate();drawSoon()});
+ document.querySelectorAll('#ovSort button').forEach(b=>b.onclick=()=>{S.ov.sort=b.dataset.s;ovAllRows=0;save();overUpdate()});
+ const L=$('ovList'),row=e=>e.target.closest&&e.target.closest('.ovf');
+ L.addEventListener('click',e=>{const r=row(e);if(r)select(+r.dataset.ti)});
+ L.addEventListener('keydown',e=>{const r=row(e);if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(+r.dataset.ti)}});
+ L.addEventListener('mouseover',e=>{const r=row(e);if(r&&HOVER!==+r.dataset.ti){HOVER=+r.dataset.ti;drawSoon()}});
+ L.addEventListener('mouseout',e=>{const r=row(e);if(r&&!r.contains(e.relatedTarget)){HOVER=-1;drawSoon()}})}
+/* ---------- spot numbers (This spot, in Stats) ---------- */
+let FP=null,held=false,snapping=false;
+const hrs=h=>h+':00';
+function updateFocus(){focusCards();loudSoon();const e=$('sum-stats');if(e){const pl=$('place').textContent;e.textContent=FP&&pl!=='Move over the map'?(held?'Held: ':'')+pl:''}}
+const spotTown=(lon,lat)=>{const m=proj(lon,lat);return townAt(m[0],m[1])||((k=>k?{name:k===STATES.order.indexOf('OC')+1?SNAME.OC:sname(STATES.order[k-1]),st:'',sk:k}:null)(stateAt(lon,lat)))};
+function focusCards(){if(!FP||!S.open.pR)return;const {lat,lon}=FP,m=proj(lon,lat),town=spotTown(lon,lat);
+ if(!town){$('place').textContent='Outside the region';$('coord').textContent='';['t2','t3'].forEach(k=>{$(k).innerHTML='&mdash;';$(k+'s').textContent=''});$('dq').textContent='';return}
+ $('place').textContent=town.name+(town.st?', '+town.st:'');$('coord').textContent=lat.toFixed(3)+' N  '+Math.abs(lon).toFixed(3)+' W';
+ if(!S.states[town.sk-1]){$('t2').innerHTML='&mdash;';$('t2s').textContent='';$('t3').innerHTML='&mdash;';$('t3s').textContent='';$('dq').textContent='';return}
+ const fl=floorAt(lat,lon);$('dq').innerHTML=fl===null?'<span style="color:#ffb347">&#9679;</span> Data quality: no aircraft recorded nearby':fl>FLOOR_FT?'<span style="color:#ffb347">&#9679;</span> Data quality: low flights missing here':'<span style="color:#7cc795">&#9679;</span> Data quality: good';
+ const r=nfCell(lat,lon);
+ if(!r||r.off){$('t2').innerHTML='&mdash;';$('t2s').textContent=NF?'':'turn on Noise in Map layers'}
+ else{$('t2').innerHTML=(r.leq===null?'&lt;30':r.leq<10?'&lt;10':Math.round(r.leq))+' <small>dBA avg</small>';$('t2s').textContent=r.n.toLocaleString()+(r.n===1?' event at ':' events at ')+r.thr+' dBA or more'}
+ const q=S.qt&&town.sk!==OCI?qtAt(lat,lon):null;
+ if(q===null){$('t3').innerHTML='&mdash;';$('t3s').textContent=S.qt?(town.sk===OCI?'land only':''):'turn on Quiet skies in Map layers'}
+ else{$('t3').innerHTML=(q<99.95&&q>=99.5?'&gt;99':Math.round(q))+'% <small>of hours</small>';$('t3s').innerHTML=fl===null||fl>FLOOR_FT?'<span style="color:#ffb347">Low flights missing: may be less quiet</span>':'with no plane at '+QT_DBA+' dBA or louder'}}
+/* ---------- crosshair (touch) ----------
+   A finger has no hover, so on touch screens the spot is whatever lies under a crosshair in the middle of the visible map.
+   A mouse or trackpad (also on an iPad) switches back to following the pointer. */
+let aim=matchMedia('(hover: none)').matches,aimJob=0,aimDay=0;
+const aiming=()=>aim&&loaded;
+/* the middle of the part of the map no panel covers, in page pixels from the map's top left corner */
+function aimAt(){const a=$('mapArea'),w=a.clientWidth,h=a.clientHeight-(S.strip?$('strip').offsetHeight:0);
+ if(phone()){const p=PANELS.find(id=>S.open[id]);return[w/2,(h-(p?$(p).offsetHeight:0))/2]}
+ return[((S.open.pL?$('pL').offsetWidth:0)+w-(S.open.pR?$('pR').offsetWidth:0))/2,h/2]}
+function aimMode(on){if(aim===on)return;aim=on;if(on)held=false;spotHelp();aimNow()}
+function spotHelp(){const e=$('pin');e.textContent=aim?'under the crosshair':held?'held: click to let go':'click to hold';e.className='pin'+(held?' on':'')}
+spotHelp();
+/* called by every draw, at most once a frame */
+function aimSoon(){if(!aimJob)aimJob=requestAnimationFrame(()=>{aimJob=0;aimNow()})}
+/* the crosshair shows only while Stats is open (2026-12-22); closed, the spot still follows the middle of the map, ready for Stats */
+function aimNow(){const on=aiming(),e=$('aim');e.hidden=!on||!S.open.pR;if(!on)return;
+ const[x,y]=aimAt(),m=inv(x*dpr,y*dpr);e.style.transform='translate('+x+'px,'+y+'px)';FP={lon:m[0]/KX,lat:-m[1]};
+ updateFocus();clearTimeout(aimDay);aimDay=setTimeout(aimDayGo,150)}
+/* counting flights by day reads every flight, so it waits for the finger too */
+function aimDayGo(){if(touching()){aimDay=setTimeout(aimDayGo,150);return}dayCardUpdate()}
+/* a panel opened, closed or grew, or the screen turned: move the map so the same spot stays under the crosshair */
+function aimKeep(){if(!aiming()||!FP)return;const[x,y]=aimAt(),m=proj(FP.lon,FP.lat),nx=x*dpr-m[0]*sc,ny=y*dpr-m[1]*sc;if(Math.abs(nx-ox)<1&&Math.abs(ny-oy)<1)return;ox=nx;oy=ny;drawSoon();later()}
+/* ---------- panels, chips and controls ---------- */
+const PANELS=['pL','pR'],narrow=()=>innerWidth<1100,phone=()=>innerWidth<=760;
+/* below 1100 px only one panel is open at a time. `focus`: the panel was opened from its button, so the keyboard goes with it */
+function setPanel(id,on,focus){const p=$(id),had=p.contains(document.activeElement),other=id==='pL'?'pR':'pL';S.open[id]=on;if(on&&narrow())S.open[other]=false;save();layoutPanels();
+ if(on&&focus)p.querySelector('[data-close]').focus({preventScroll:true});else if(!on&&had)$(id==='pL'?'rbL':'rbR').focus({preventScroll:true});
+ if(S.open.pR){dayCardUpdate();updateFocus();flightBlock()}}
+/* the panels float over the map (the map never resizes); the buttons at the bottom move out of their way */
+/* phones: each sheet keeps the height it was dragged to (S.ph, a share of the window height); never while a drag is under way */
+let dragging='';
+const sMin=id=>$(id).querySelector('.ph').offsetHeight+64,sMax=id=>Math.round(($(id).offsetParent||document.body).clientHeight*.85)-$('strip').offsetHeight;
+function sheetSize(id){const p=$(id);if(dragging===id)return;if(!phone()||!S.ph||!S.ph[id]){p.style.height='';p.style.maxHeight='';return}
+ p.style.maxHeight=sMax(id)+'px';p.style.height=Math.max(sMin(id),Math.min(sMax(id),Math.round(S.ph[id]*innerHeight)))+'px'}
+function layoutPanels(){if(S.open.pL&&S.open.pR&&narrow())S.open.pL=false;const w=phone();let sheet=0;PANELS.forEach(sheetSize);
+ PANELS.forEach(id=>{const on=!!S.open[id];$(id).classList.toggle('open',on);$(id==='pL'?'rbL':'rbR').classList.toggle('open',on);if(on&&w)sheet=$(id).offsetHeight});
+ document.body.classList.toggle('pl',!!S.open.pL);document.body.classList.toggle('pr',!!S.open.pR);
+ const n=$('nav');n.style.bottom=sheet?'calc(var(--strip) + '+(sheet+12)+'px)':'';
+ /* short phones: no room for the buttons between the sheet and the panel buttons at the top */
+ n.style.visibility=sheet&&innerHeight-$('strip').offsetHeight-sheet-12-n.offsetHeight<46?'hidden':'';
+ aimKeep();aimNow();regFor=null;moveRegs()}
+/* one unbroken run of ticked hours (it may wrap past midnight) as military time, e.g. 0700–1400; null otherwise */
+const mil=h=>String(h%24).padStart(2,'0')+'00';
+function hourBlock(hs){const n=hs.filter(Boolean).length;if(!n||n===24)return null;let starts=0,st=-1;
+ for(let h=0;h<24;h++)if(hs[h]&&!hs[(h+23)%24]){starts++;st=h}
+ return starts===1?mil(st)+'–'+mil(st+n):null}
+/* hour selection in words, shared by the Time title and Flights over this spot */
+const HOUR_PRESETS={'111111111111111111111111':'All hours','000000000000000000000000':'None','111111000000000000000011':'Night 2200–0600','000000111111000000000000':'Morning 0600–1200','000000000111111110000000':'Day 0900–1700','000000000000000001111100':'Evening 1700–2200'};
+function hoursLabel(){const nh=S.hours.filter(Boolean).length;return HOUR_PRESETS[S.hours.join('')]||hourBlock(S.hours)||nh+' of 24 hours'}
+function daysLabel(){const nd=S.days.filter(Boolean).length;return nd===S.days.length?nd+' days':nd+' of '+S.days.length+' days'}
+/* departures, arrivals or both, shown after the ticked airports or after Any airport */
+const amName=short=>S.am==='dep'?'departures':S.am==='arr'?'arrivals':short?'dep + arr':'departures + arrivals';
+function accSummaries(){const set=(k,t)=>{const e=$('sum-'+k);if(e)e.textContent=t};
+ const list=(a,n)=>a.length>n?a.slice(0,n).join(', ')+' +'+(a.length-n)+' more':a.join(', ');
+ const st=STATES.order.map((c,k)=>S.states[k]?sname(c):null).filter(Boolean);set('states',st.length?list(st,2):'None');
+ const nd=S.days.filter(Boolean).length;set('days',nd===S.days.length?'All '+nd+' days':nd?nd+' of '+S.days.length+' days':'None');
+ {const h=hoursLabel();set('time',(nd===S.days.length?'All '+nd+' days':nd?nd+' of '+S.days.length+' days':'No days')+', '+(h==='All hours'?'all hours':h==='None'?'no hours':h))}
+ const g=GROUPS.filter((x,i)=>S.grp[i]);set('aircraft',(g.length===GROUPS.length?'All':g.length?list(g,2):'None')+(S.milShow||!g.length?'':', no military'));
+ const b=BANDTXT.filter((x,i)=>S.band[i]);set('altitude',(b.length===BANDTXT.length?'All':b.length?list(b,1):'None')+(S.alt==='msl'?', above sea level':''));
+ const ap=(S.air||[]).map(i=>AIR[i]&&AIR[i].id.replace(/^K/,'')).filter(Boolean);set('airports',(ap.length?list(ap,3):'Any airport')+', '+amName(true));
+ {const a=[S.lines?'':'Paths off',S.grp.every(Boolean)&&S.milShow?'':$('sum-aircraft').textContent,$('sum-altitude').textContent,ap.length?list(ap,2):''].filter(Boolean);set('flights',a.join(' · '))}
+ const LY=['nf','qt',...(PACKS.relief?['terr']:[]),'floor','airp','roads','towns','names'],on=LY.filter(k=>S[k]).length;set('layers',on?on+' of '+LY.length+' on':'None')}
+/* ---------- summary strip ---------- */
+const same=(a,b)=>a.join()===b.join(),altName=()=>({'0000':'No altitudes','1000':'Under 5,000 ft','1100':'Under 10,000 ft','1110':'Under 25,000 ft','1111':'All altitudes','0111':'Over 5,000 ft','0011':'Over 10,000 ft','0001':'Over 25,000 ft'}[S.band.map(b=>b?1:0).join('')]||S.band.filter(Boolean).length+' of 4 altitudes');
+/* no Regions item: the map shows which regions are loaded (Philip, 2026-12-22) */
+/* c: the card it opens, t: the text, ch: differs from the starting settings, p: kept longest when there is no room,
+   tg: the switch a click flips, st: what a click steps through, lys: the map layers, one switch per word (2026-12-22) */
+function stripItems(short){const nd=S.days.filter(Boolean).length,ng=S.grp.filter(Boolean).length,nh=S.hours.filter(Boolean).length,
+  ap=(S.air||[]).map(i=>apCode(i)).filter(Boolean),terr=S.terr||!PACKS.relief,lab=[S.airp&&'markers',S.roads&&'roads',S.towns&&'borders',S.names&&'names'].filter(Boolean),labs=(S.terr&&PACKS.relief?['terrain']:[]).concat(S.floor?['hatching']:[],lab).join(', ');return [
+ {c:'flights',tg:'lyLines',t:S.lines?'Paths '+S.bright+'%':'Paths off',ch:!S.lines||S.bright!==S0.bright,p:6},
+ {c:'layers',tg:'lyNoise',t:!S.nf?'Noise off':S.nfMeasure==='ev'?'Noise >'+S.nfThr+' dBA':S.nfMeasure==='leq'?'Noise average':'Noise above '+S.nfAmb+' dBA',ch:!!S.nf,p:S.nf?7:0},
+ {c:'layers',tg:'lyQuiet',t:S.qt?'Quiet skies':'Quiet skies off',ch:!S.qt,p:7},
+ {c:'time',st:'days',t:nd===ND?'All '+ND+' days':!nd?'No days':nd===1?TS.dayLabels[S.days.findIndex(Boolean)]:nd+' of '+ND+' days',ch:nd!==ND,p:5},
+ {c:'time',st:'hours',t:nh===24?'All hours':!nh?'No hours':hourBlock(S.hours)||nh+' of 24 hours',ch:nh!==24,p:4},
+ {c:'aircraft',t:(ng===GROUPS.length?'All aircraft':!ng?'No aircraft':ng===1?GROUPS[S.grp.findIndex(Boolean)]:ng+' of '+GROUPS.length+' aircraft')+(S.milShow||!ng?'':', no military'),ch:ng!==GROUPS.length||!S.milShow,p:3},
+ {c:'altitude',st:'band',t:altName()+(S.alt==='msl'?' above sea level':''),dots:BANDCOL.filter((x,i)=>S.band[i]),ch:!same(S.band.map(Number),S0.band)||S.alt!==S0.alt,p:8},
+ {c:'airports',t:(!ap.length?'Any airport':ap.length<=(short?1:3)?ap.join(' '):ap.length+' airports')+', '+amName(short),ch:ap.length>0||S.am!=='any',p:2},
+ {c:'layers',lys:[...(PACKS.relief?[['terr','Terrain']]:[]),['floor','Hatching'],['airp','Markers'],['roads','Roads'],['towns','Borders'],['names','Names']],t:labs||'No labels',ch:!terr||!!S.floor||!!S.roads||lab.length<3,p:1}]}
+const caps=t=>t.toUpperCase().replace(/DBA/g,'dBA');
+function stripBtn(i){if(i.lys)return i.lys.map(([k,t],n)=>'<button data-go="layers" data-ly="'+k+'" aria-pressed="'+!!S[k]+'" class="w'+(n?' w2':'')+(S[k]?' on':' off')+'">'+caps(t)+'</button>').join('');
+ const on=i.tg&&$(i.tg).checked,cls=[i.ch&&'ch',i.tg&&(on?'on':'off')].filter(Boolean).join(' ');
+ return '<button data-go="'+i.c+'"'+(i.tg?' data-tg="'+i.tg+'" aria-pressed="'+on+'"':'')+(i.st?' data-st="'+i.st+'"':'')+' aria-label="'+esc(i.t)+'"'+(cls?' class="'+cls+'"':'')+'>'
+  +(i.dots||[]).map(c=>'<i style="background:'+c+'"></i>').join('')+esc(caps(i.t))+'</button>'}
+/* a click on Days, Hours or Altitude steps to the next choice: days one at a time, the hour blocks of the Time card, the altitude bands */
+const STEPS={hours:[h=>1,h=>h>=6&&h<12,h=>h>=9&&h<17,h=>h>=17&&h<22,h=>h>=22||h<6].map(f=>Array.from({length:24},(_,h)=>f(h)?1:0)),band:[[1,1,0,0],[0,0,1,1],[0,0,0,1],[1,1,1,1]]};
+function stripStep(k){const next=(list,cur)=>{const i=list.findIndex(x=>same(x,cur));return list[(i+1)%list.length].slice()};
+ if(k==='days'){const n=S.days.filter(Boolean).length,i=S.days.findIndex(Boolean),to=n===ND?0:n===1&&i<ND-1?i+1:-1;S.days=S.days.map((_,d)=>to<0||d===to?1:0)}
+ else if(k==='hours')S.hours=next(STEPS.hours,S.hours.map(Number));
+ else S.band=next(STEPS.band,S.band.map(Number));
+ needNote='';changed({nf:1})}
+let stripShown=[];
+/* fit it on one line: first leave out settings that are as they started, then shorten, then leave out the least important */
+function strip(){document.body.classList.toggle('nostrip',!S.strip);if(!S.strip)return;
+ const el=$('strip'),put=a=>{stripShown=a;el.innerHTML=a.map(stripBtn).join('')},fits=()=>el.scrollWidth<=el.clientWidth,low=a=>a.slice().sort((x,y)=>x.p-y.p)[0];
+ const trim=a=>{put(a);while(!fits()){const k=low(a.filter(i=>!i.ch));if(!k)break;a=a.filter(i=>i!==k);put(a)}return a},start=s=>{const a=stripItems(s);return phone()?a.filter(i=>i.ch||i.lys||i.tg==='lyLines'||i.tg==='lyQuiet'):a};
+ trim(start(false));if(!fits()){let a=trim(start(true));while(!fits()&&a.length>1){const k=low(a);a=a.filter(i=>i!==k);put(a)}}}
+/* a switch flips its layer; any other item opens its card, and Days, Hours and Altitude also step to their next choice */
+$('strip').onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.tg){$(b.dataset.tg).click();return}
+ if(b.dataset.ly){document.querySelector('#pL input[data-k='+b.dataset.ly+']').click();return}if(b.dataset.st)stripStep(b.dataset.st);const d=document.querySelector('#pL [data-acc='+b.dataset.go+']'),up=d.parentNode.closest('details');if(up){up.open=true;oneCard(up)}d.open=true;oneCard(d);setPanel('pL',true);$('pL').scrollTop+=d.getBoundingClientRect().top-$('pL').getBoundingClientRect().top-44;d.querySelector('summary').focus({preventScroll:true})};
+/* the same strip, drawn at the bottom of a saved picture */
+function drawStrip(x,w,h){const k=dpr,H=$('strip').offsetHeight*k,y=h-H/2;let px=17*k;x.fillStyle='rgba(12,17,14,.7)';x.fillRect(0,h-H,w,H);x.fillStyle='rgba(232,236,232,.16)';x.fillRect(0,h-H,w,k);x.textAlign='left';x.textBaseline='middle';x.letterSpacing=.4*k+'px';
+ stripShown.forEach((i,n)=>{if(n){x.fillStyle='rgba(232,236,232,.18)';x.fillRect(px-11*k,h-H*.7,k,H*.4)}for(const c of i.dots||[]){x.fillStyle=c;x.beginPath();x.arc(px+3.5*k,y,3.5*k,0,7);x.fill();px+=11*k}x.font=(i.ch?'600 ':'')+11.8*k+'px system-ui,sans-serif';x.fillStyle=i.ch?'#fff':'#a9b5ac';x.fillText(caps(i.t),px,y);px+=x.measureText(caps(i.t)).width+22*k})}
+function syncControls(){accSummaries();strip();syncNeeds();$('lyTerrRow').hidden=!PACKS.relief;$('lyTerrSet').hidden=!S.terr||!PACKS.relief;document.querySelectorAll('input[name=terrop]').forEach(e=>e.checked=+e.value===S.terrOp);if($('milShow'))$('milShow').checked=!!S.milShow;document.querySelectorAll('[data-k]').forEach(e=>e.checked=!!S[e.dataset.k]);
+ document.querySelectorAll('input[name=alt]').forEach(e=>e.checked=e.value===S.alt);document.querySelectorAll('input[name=am]').forEach(e=>e.checked=e.value===S.am);
+ document.querySelectorAll('input[name=bright]').forEach(e=>e.checked=+e.value===S.bright);document.querySelectorAll('input[name=nfop]').forEach(e=>e.checked=+e.value===S.nfOp);$('lyLines').checked=!!S.lines;$('lyNoise').checked=!!S.nf;$('lyLinesSet').hidden=!S.lines;$('lyNoiseSet').hidden=!S.nf;$('nfThr').value=S.nfThr;$('nfAmb').value=S.nfAmb;$('nfMeasure').value=S.nfMeasure;$('nfThrV').textContent=S.nfThr;$('nfAmbV').textContent=S.nfAmb;
+ $('lyQuiet').checked=!!S.qt;$('lyQuietSet').hidden=!S.qt;document.querySelectorAll('input[name=qtop]').forEach(e=>e.checked=+e.value===S.qtOp);
+ const keyIx=qtLevels(TS.slotDay.reduce((n,d,s)=>n+(S.days[d]&&S.hours[TS.slotHour[s]]?1:0),0));$('qtKey').innerHTML=keyIx.map((k,j)=>{const l=QT_LV[k];return'<span><i'+(S.nf?' class="ln" style="background:'+QT_LINE[k]+'"':' style="background:rgba('+QT_TINT[k].slice(0,3).join()+','+Math.min(1,QT_TINT[k][3]*S.qtOp/75)+')"')+'></i>'+(S.nf?l+'%':j<keyIx.length-1?l+' to '+QT_LV[keyIx[j+1]]+'%':l+'% or more')+'</span>'}).join('');
+ $('qtNote').textContent=(S.nf?'Noise is on, so only the lines show. Turn Noise off to see the green. ':'')+(S.floor?'Hatched areas are left blank.':'Turn on low-flight hatching to see where data is missing.');
+ $('nfThrRow').style.display=S.nfMeasure==='ev'?'block':'none';$('nfAmbRow').style.display=S.nfMeasure==='aud'?'block':'none';
+ document.querySelectorAll('#states input').forEach(e=>e.checked=!!S.states[+e.dataset.i]);document.querySelectorAll('#groups input').forEach((e,i)=>e.checked=!!S.grp[i]);[...document.querySelectorAll('#bands input')].reverse().forEach((e,i)=>e.checked=!!S.band[i]);
+ document.querySelectorAll('#days input').forEach((e,i)=>e.checked=!!S.days[i]);document.querySelectorAll('#hours .h').forEach((d,h)=>d.classList.toggle('on',!!S.hours[h]));
+ const on=!!S.sel&&!!S.lines;$('chSel').classList.toggle('on',on);$('chSel').setAttribute('aria-pressed',on);$('chSel').hidden=!S.lines;if(!on)hint(false)}
+/* shown when Select is switched on, until a flight is picked */
+function hint(on){$('hint').hidden=!on}
+/* Controls: opening a card closes the one that was open, and the clicked title stays where it was under the pointer */
+let cardY=null;
+function oneCard(d){const p=$('pL');if(d.matches('.fold')){cardY=null;return}p.querySelectorAll('details.card[open]').forEach(o=>{if(o!==d)o.open=false});if(cardY&&cardY.d===d)p.scrollTop+=d.getBoundingClientRect().top-cardY.y;cardY=null}
+/* Altitude and Aircraft always keep one ticked: with none, the map is blank and looks broken. The last one stays on and a note says why. */
+let needNote='';
+function tickOne(k,i,on){needNote=!on&&S[k].filter(Boolean).length===1&&S[k][i]?k:'';if(needNote){syncControls();return}S[k][i]=on?1:0;changed({nf:1})}
+/* regions, days and hours may be empty; while one is, Flight paths says why nothing shows and offers the way back */
+const EMPTY=[['states','No regions are ticked','Show '+sname(GRP.start),()=>{S.states=S0.states.slice();stChanged()}],['days','No days are ticked','Show all days',()=>{S.days.fill(1);changed({nf:1})}],['hours','No hours are ticked','Show all hours',()=>{S.hours.fill(1);changed({nf:1})}]];
+function syncNeeds(){{const e=$('amNote'),d=S.am==='dep';e.hidden=!!(S.air||[]).length||S.am==='any';e.textContent='Flights that '+(d?'took off from':'landed at')+' any airport in the ticked regions. Planes passing over, and flights with no known airport, show only under Both.'}
+ [['grp','aircraft type'],['band','altitude']].forEach(([k,w])=>{const e=$('need-'+k);e.hidden=needNote!==k;e.textContent=needNote===k?'At least one '+w+' is needed. To hide the paths, turn off Flight paths in Layers.':''});
+ const w=$('lyWarn'),no=S.lines?EMPTY.filter(x=>!S[x[0]].some(Boolean)):[],html=no.map(x=>'<p>'+x[1]+', so no flights show.<button data-fix="'+x[0]+'">'+x[2]+'</button></p>').join('');w.hidden=!no.length;if(w.innerHTML!==html){w.innerHTML=html;w.querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>EMPTY.find(x=>x[0]===b.dataset.fix)[3]())}}
+let pending=0;
+function changed(opts){stopRedraw();save();syncControls();layoutPanels();if(!loaded)return;roadsLoad();landLoad();applyFilters();if(opts&&opts.nf){nfCompute();qtCompute()}dayCardUpdate();updateFocus();memShow();cancelAnimationFrame(pending);pending=requestAnimationFrame(renderGo)}
+function build(){
+
+ $('states').innerHTML=ST_GROUPS.map(([t,cs])=>{const ks=cs.map(c=>STATES.order.indexOf(c)).filter(k=>k>=0);ks.sort((a,b)=>sname(STATES.order[a]).localeCompare(sname(STATES.order[b])));
+  return ks.length?'<div class="stg"><div class="stt">'+t+'</div><div>'+ks.map(k=>'<label><input type="checkbox" data-i="'+k+'">'+sname(STATES.order[k])+'<span class="muted" id="sn'+STATES.order[k]+'"></span></label>').join('')+'</div></div>':''}).join('');
+ const only=(k,i,t)=>'<button class="only" data-only="'+k+'" data-i="'+i+'" aria-label="Only '+t+'">only</button>';
+ $('groups').innerHTML=GROUPS.map((g,i)=>'<div class="row"><label><input type="checkbox"><span class="sw" style="background:'+GCOL[i]+'"></span>'+g+' <span class="muted" id="gn'+i+'"></span></label>'+only('grp',i,g)+'</div>').join('');
+ $('bands').innerHTML=BANDTXT.map((t,i)=>'<div class="row"><label><input type="checkbox"><span class="sw" style="background:'+BANDCOL[i]+'"></span>'+t+' <span class="muted" id="bn'+i+'"></span></label>'+only('band',i,t)+'</div>').reverse().join('');
+ $('days').style.gridTemplateRows='repeat('+Math.ceil(TS.dayLabels.length/2)+',auto)';$('days').innerHTML=TS.dayLabels.map((t,i)=>'<label><input type="checkbox">'+t+(TS.dayHours[i]<24?' *':'')+'</label>').join('');
+ $('hours').innerHTML=Array.from({length:24},(_,h)=>'<div class="h" data-h="'+h+'">'+String(h).padStart(2,'0')+'</div>').join('');
+ document.querySelectorAll('[data-k]').forEach(e=>e.addEventListener('input',()=>{S[e.dataset.k]=e.checked?1:0;changed()}));
+ document.querySelectorAll('#states input').forEach(e=>e.addEventListener('input',()=>{S.states[+e.dataset.i]=e.checked?1:0;stChanged()}));
+ 
+ document.querySelectorAll('#groups input').forEach((e,i)=>e.addEventListener('input',()=>tickOne('grp',i,e.checked)));
+ $('milShow').addEventListener('input',e=>{S.milShow=e.target.checked?1:0;changed({nf:1});if(!S.milShow&&SEL>=0&&TM[SEL])select(-1)});
+ [...document.querySelectorAll('#bands input')].reverse().forEach((e,i)=>e.addEventListener('input',()=>tickOne('band',i,e.checked)));
+ document.querySelectorAll('#days input').forEach((e,i)=>e.addEventListener('input',()=>{S.days[i]=e.checked?1:0;changed({nf:1})}));
+ document.querySelectorAll('input[name=alt]').forEach(e=>e.addEventListener('input',()=>{S.alt=e.value;changed({nf:1})}));
+ document.querySelectorAll('input[name=am]').forEach(e=>e.addEventListener('input',()=>{S.am=e.value;changed({nf:1})}));
+ document.querySelectorAll('input[name=bright]').forEach(e=>e.addEventListener('input',()=>{S.bright=+e.value;changed()}));
+ $('lyLines').addEventListener('input',e=>{S.lines=e.target.checked?1:0;if(!S.lines){HOVER=-1;cv.style.cursor='crosshair';select(-1)}changed()});
+ document.querySelectorAll('input[name=nfop]').forEach(e=>e.addEventListener('input',()=>{S.nfOp=+e.value;changed()}));
+ $('lyNoise').addEventListener('input',async e=>{S.nf=e.target.checked?1:0;changed();if(S.nf){await nfLoad();changed({nf:1})}});
+ document.querySelectorAll('input[name=terrop]').forEach(e=>e.addEventListener('input',()=>{S.terrOp=+e.value;changed()}));
+ document.querySelectorAll('input[name=qtop]').forEach(e=>e.addEventListener('input',()=>{S.qtOp=+e.value;changed()}));
+ $('lyQuiet').addEventListener('input',async e=>{S.qt=e.target.checked?1:0;changed({nf:1});if(S.qt){await nfLoad();changed({nf:1})}});
+ $('nfMeasure').addEventListener('change',e=>{S.nfMeasure=e.target.value;changed({nf:1})});
+ $('nfThr').addEventListener('input',e=>{S.nfThr=+e.target.value;changed({nf:1})});$('nfAmb').addEventListener('input',e=>{S.nfAmb=+e.target.value;changed({nf:1})});
+ let dv=null;const hw=$('hours');
+ hw.addEventListener('pointerdown',e=>{const d=e.target.closest('.h');if(!d)return;const h=+d.dataset.h;dv=S.hours[h]?0:1;S.hours[h]=dv;changed({nf:1});hw.setPointerCapture(e.pointerId)});
+ hw.addEventListener('pointermove',e=>{if(dv===null)return;const el=document.elementFromPoint(e.clientX,e.clientY),d=el&&el.closest&&el.closest('.h');if(d){const h=+d.dataset.h;if(S.hours[h]!==dv){S.hours[h]=dv;changed({nf:1})}}});
+ addEventListener('pointerup',()=>dv=null);
+ const PRE={night:h=>h>=22||h<6?1:0,morning:h=>h>=6&&h<12?1:0,day:h=>h>=9&&h<17?1:0,eve:h=>h>=17&&h<22?1:0};
+ document.querySelectorAll('[data-only]').forEach(b=>b.onclick=()=>{needNote='';S[b.dataset.only]=S[b.dataset.only].map((x,i)=>i===+b.dataset.i?1:0);changed({nf:1})});
+ /* All and None: ticking every aircraft also ticks "Military or government" */
+ const setAll=(k,v)=>{if(k==='states'){S.states.fill(v);stChanged();return}
+  needNote='';if(k==='aircraft'){S.grp.fill(v);S.milShow=v}else S[{days:'days',hours:'hours',altitude:'band'}[k]].fill(v);changed({nf:1})};
+ document.querySelectorAll('[data-all],[data-none]').forEach(b=>b.onclick=()=>b.dataset.all?setAll(b.dataset.all,1):setAll(b.dataset.none,0));
+ document.querySelector('[data-all=states]').title='Loads every region, about '+mb(Object.values(PACKS.states).reduce((a,i)=>a+i.bytes,0));
+ document.querySelectorAll('[data-p]').forEach(b=>{if(!PRE[b.dataset.p])return;b.addEventListener('click',()=>{for(let h=0;h<24;h++)S.hours[h]=PRE[b.dataset.p](h);changed({nf:1})})});
+ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>setPanel(b.dataset.open,true,true));
+ document.querySelectorAll('#dcKm button[data-km]').forEach(b=>b.onclick=()=>{S.dc.km=+b.dataset.km;save();dayCardUpdate()});
+ ovWire();
+ document.querySelectorAll('details[data-acc]').forEach(d=>{d.open=!!S.pacc[d.dataset.acc];d.addEventListener('toggle',()=>{if(needNote){needNote='';syncNeeds()}if(d.open&&$('pL').contains(d))oneCard(d);S.pacc[d.dataset.acc]=d.open?1:0;save();if(d.dataset.acc==='spot'||d.dataset.acc==='byday'||d.dataset.acc==='over'){dayCardUpdate();updateFocus();drawSoon()}})});
+ document.querySelectorAll('#pL details.card>summary,#pL details.fold>summary').forEach(s=>s.addEventListener('click',()=>{cardY={d:s.parentNode,y:s.parentNode.getBoundingClientRect().top}}));
+ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>setPanel(b.dataset.close,false));
+ /* phones: drag a sheet's header to set its height; it stays where it is let go; well below the smallest height closes it */
+ PANELS.forEach(id=>{const p=$(id),h=p.querySelector('.ph');let y0=null,h0=0,hh=0,moved=false,pid=null,swallow=false;
+  h.addEventListener('pointerdown',e=>{if(!phone()||!S.open[id])return;y0=e.clientY;h0=hh=p.offsetHeight;moved=false;pid=e.pointerId;try{h.setPointerCapture(pid)}catch(x){}});
+  h.addEventListener('pointermove',e=>{if(y0===null||e.pointerId!==pid)return;const dy=y0-e.clientY;if(!moved&&Math.abs(dy)<6)return;
+   if(!moved){moved=true;dragging=id;p.classList.add('drag');p.style.maxHeight=sMax(id)+'px'}hh=Math.min(sMax(id),h0+dy);p.style.height=Math.max(hh,sMin(id)-80)+'px'});
+  const end=e=>{if(y0===null||e.pointerId!==pid)return;y0=null;if(!moved)return;swallow=true;dragging='';p.classList.remove('drag');
+   if(hh<sMin(id)-50){setPanel(id,false);sheetSize(id);return}S.ph=S.ph||{};S.ph[id]=Math.max(hh,sMin(id))/innerHeight;save();layoutPanels()};
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  /* the click that ends a drag is not a tap on the header, so it must not close the sheet */
+  p.addEventListener('click',e=>{if(swallow&&h.contains(e.target)){swallow=false;e.stopImmediatePropagation();e.preventDefault()}},true)});
+ addEventListener('keydown',e=>{const a=document.activeElement;if(a&&(a.tagName==='SELECT'||(a.tagName==='INPUT'&&(a.type==='search'||a.type==='text'))))return;if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const own=a&&a.tagName==='INPUT'&&(a.type==='range'||a.type==='radio'||a.type==='number');
+  if(!own&&e.key.startsWith('Arrow')){const k={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(k){panBy(k[0],k[1]);e.preventDefault()}}
+  if(e.key==='+'||e.key==='='){zoomBy(1.6);e.preventDefault()}if(e.key==='-'||e.key==='_'){zoomBy(1/1.6);e.preventDefault()}
+  if(e.key==='s'||e.key==='S'){$('chSel').click()}
+  if(e.key==='f'||e.key==='F')setPanel('pL',!S.open.pL);
+  if(e.key==='t'||e.key==='T')setPanel('pR',!S.open.pR);
+  if(e.key==='Escape'){if(SEL>=0)select(-1);else if(S.sel&&S.lines)$('chSel').click();else PANELS.forEach(id=>setPanel(id,false))}});
+  $('chSel').onclick=()=>{if(!S.lines)return;S.sel=S.sel?0:1;save();syncControls();hint(!!S.sel);if(!S.sel){HOVER=-1;cv.style.cursor='crosshair';select(-1)}};
+ /* browsers share a location only with secure pages (https, or this computer itself) */
+ $('navLoc').hidden=!(window.isSecureContext&&navigator.geolocation);
+ $('navLoc').onclick=()=>{toast('Finding your location...');
+  navigator.geolocation.getCurrentPosition(pos=>{const c={lon:pos.coords.longitude,lat:pos.coords.latitude};if(!stateAt(c.lon,c.lat)){toast('Your location is outside this map.');setTimeout(()=>toast(''),3500);return}toast('');ME=c;goTo(c)},
+   err=>{toast(err.code===1?'Location is blocked for this page. Allow it in the browser\'s site settings, then try again.':err.code===2?'This computer could not find a location. On a Mac, check System Settings, Privacy & Security, Location Services.':'Timed out finding your location. Try again.');setTimeout(()=>toast(''),7000)},{enableHighAccuracy:false,timeout:15000,maximumAge:300000})};
+ $('chSnap').onclick=()=>{if(!loaded){toast('Wait for the flights to load first.');return}
+  const hv=HOVER;HOVER=-1;snapping=true;renderScene();
+  /* the picture shows what is on screen: with the summary strip when it is on */
+  let pic=cv;if(S.strip){pic=document.createElement('canvas');pic.width=cv.width;pic.height=cv.height;const x=pic.getContext('2d');x.drawImage(cv,0,0);drawStrip(x,pic.width,pic.height)}
+  pic.toBlob(b=>{HOVER=hv;snapping=false;draw();if(!b){toast('Could not save the picture.');return}const d=new Date(),z=n=>String(n).padStart(2,'0'),u=URL.createObjectURL(b),a=document.createElement('a');
+   a.href=u;a.download='quiet-skies-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
+   toast('Map picture saved to Downloads: '+a.download);setTimeout(()=>toast(''),3500)},'image/png')};
+ $('airq').addEventListener('input',buildAirList);$('airclear').onclick=()=>{AIRSET.clear();S.air=[];buildAirList();changed({nf:1})};
+ $('navHome').onclick=()=>{fitStates();renderScene()};
+ }
+function buildAirList(){const n=AIR.map(()=>0);
+ /* counts come from the pack list (made when the page was built); only ticked states whose pack exists count.
+    They only decide which airports are listed: a flight over two ticked states is in both, so never show n as a number of flights */
+ STATES.order.forEach((c,k)=>{const info=PACKS.states[c];if(!S.states[k]||!info||PK[c].ok===false)return;for(const a in info.air)n[a]+=info.air[a]});
+ let ch=false;for(const i of [...AIRSET])if(AIR[i].sk&&!S.states[AIR[i].sk-1]){AIRSET.delete(i);ch=true}if(ch){S.air=[...AIRSET];save()}
+ const q=$('airq').value.trim().toLowerCase(),box=$('airlist');box.innerHTML='';
+ AIR.map((a,i)=>[a,i]).filter(([a,i])=>n[i]>0&&(!a.sk||S.states[a.sk-1])&&(!q||(a.name+' '+a.id).toLowerCase().includes(q))).sort((x,y)=>x[0].id.replace(/^K/,'').localeCompare(y[0].id.replace(/^K/,''))).forEach(([a,i])=>{
+  const l=document.createElement('label');l.innerHTML='<input type="checkbox" '+(AIRSET.has(i)?'checked':'')+'><span>'+a.id.replace(/^K/,'')+' '+a.name.replace(/ (International|Regional|Municipal|Memorial|Airport)/g,'')+'</span>';
+  l.firstChild.onchange=e=>{e.target.checked?AIRSET.add(i):AIRSET.delete(i);S.air=[...AIRSET];if(e.target.checked){const p=proj(a.lon,a.lat);ox=cv.width/2-p[0]*sc;oy=cv.height/2-p[1]*sc}changed({nf:1})};box.appendChild(l)});
+ if(!box.children.length)box.innerHTML='<span class="muted">No airport matches.</span>'}
+function staticCounts(){const g=GROUPS.map(()=>0),b=[[0,0,0,0],[0,0,0,0]];
+ /* flights that were only heard here, never over a loaded region, have no pieces and are not counted */
+ let m=0;for(let ti=0;ti<NT;ti++){if(QF0[ti]===QF0[ti+1])continue;g[TG[ti]]++;m+=TM[ti];[PA,PM].forEach((al,k)=>{let mask=0;eachPiece(ti,(s,e)=>{for(let i=s;i<=e;i++)mask|=1<<bandOf100(al[i])});for(let j=0;j<4;j++)if(mask&(1<<j))b[k][j]++})}
+ g.forEach((n,i)=>$('gn'+i).textContent='('+n.toLocaleString()+')');$('milN').textContent='('+m.toLocaleString()+')';b[S.alt==='agl'?0:1].forEach((n,i)=>$('bn'+i).textContent='('+n.toLocaleString()+')')}
+/* ---------- picking a flight: hover highlights the line under the pointer, a click selects it for the flight block ---------- */
+let PICK=null,pickJob=0,pickPos=0,pickDone=false,HOVER=-1,SEL=-1,hoverTimer=0;
+function pickInvalidate(){pickJob++;PICK=null;pickDone=false;pickPos=0;HOVER=-1}
+function pickStart(){if(PICK||!loaded)return;const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;PICK={c,x:c.getContext('2d',{willReadFrequently:true}),tr:{sc,ox,oy}};pickPos=0;pickDone=false;const job=pickJob;const x=PICK.x;x.lineWidth=Math.max(4,dpr*3.2);x.lineJoin='round';x.lineCap='round';
+ const step=ms=>{const t0=performance.now();while(pickPos<NT&&performance.now()-t0<ms){const e=Math.min(NT,pickPos+400);let last=-1;
+   eachSegRange(pickPos,e,-1,(ti,s,en)=>{if(ti!==last){last=ti;const id=ti+1;x.strokeStyle='rgb('+(id>>16&255)+','+(id>>8&255)+','+(id&255)+')'}x.beginPath();for(let i=s;i<=en;i++){const px=PX[i]*sc+ox,py=PY[i]*sc+oy;i===s?x.moveTo(px,py):x.lineTo(px,py)}x.stroke()});pickPos=e}
+  if(pickPos>=NT)pickDone=true};
+ PICK.step=step;const loop=()=>{if(job!==pickJob||pickDone)return;step(8);if(!pickDone)requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+function pickAt(cx,cy){if(!PICK||!sview||PICK.tr.sc!==sc||PICK.tr.ox!==ox||PICK.tr.oy!==oy)return -1;if(!pickDone)PICK.step(1e9);
+ const R=4,x0=Math.max(0,Math.round(cx)-R),y0=Math.max(0,Math.round(cy)-R),w=Math.min(cv.width-x0,2*R+1),h=Math.min(cv.height-y0,2*R+1);if(w<=0||h<=0)return -1;
+ const d=PICK.x.getImageData(x0,y0,w,h).data;let best=-1,bd=1e9;
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){const p=(j*w+i)*4;if(d[p+3]<250)continue;const id=(d[p]<<16|d[p+1]<<8|d[p+2])-1;if(id<0||id>=NT)continue;const dd=(x0+i-cx)**2+(y0+j-cy)**2;if(dd<bd){bd=dd;best=id}}
+ return best}
+function drawTrip(ti,color,wd){if(ti<0||ti>=NT)return;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.lineJoin='round';ctx.lineWidth=wd*dpr;ctx.strokeStyle=color;ctx.beginPath();
+ eachPiece(ti,(s,e)=>{for(let i=s;i<=e;i++){const px=PX[i]*sc+ox,py=PY[i]*sc+oy;i===s?ctx.moveTo(px,py):ctx.lineTo(px,py)}});
+ /* where the flight crosses regions that are not loaded: its simplified track */
+ const a=OL.get(ti);if(a)for(let j=0;j+5<a.length;j+=3){const c=a[j+2];if(c&&PK[STATES.order[c-1]].fl)continue;ctx.moveTo(...olPt(a,j));ctx.lineTo(...olPt(a,j+3))}
+ ctx.stroke();ctx.restore()}
+const olPt=(a,j)=>[(REGION.lonMin+a[j]/1e3)*KX*sc+ox,-(REGION.latMin+a[j+1]/1e3)*sc+oy];
+function drawPicked(){if(HOVER>=0&&HOVER!==SEL)drawTrip(HOVER,'rgba(255,255,255,.85)',2);if(SEL>=0){drawTrip(SEL,'rgba(0,0,0,.6)',5);drawTrip(SEL,'#ffe14d',2.4)}}
+/* ---------- the two flight boxes in Stats: the selected flight at the top, the loudest one at the spot above the flight list ---------- */
+const FMT=new Intl.DateTimeFormat('en-US',{timeZone:GRP.tz,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+let thumbsState=0;
+function loadThumbs(cb){if(window.QS_THUMBS){cb();return}if(thumbsState===1)return;thumbsState=1;const e=document.createElement('script');e.src='type-thumbs.js';e.onload=()=>{thumbsState=2;cb()};e.onerror=()=>{thumbsState=3;cb()};document.head.appendChild(e)}
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* the flight's loudest modelled level anywhere on the ground, worked out when the data was built */
+const flightPeak=ti=>TPK[ti]?{mx:TPK[ti],ag:TPA[ti]*100}:null;
+let loudT=0;const moreOpen=[false,false];
+/* the loudest flight follows the pointer once it rests, so the block does not flicker while it moves */
+function loudSoon(){clearTimeout(loudT);if(!S.open.pR)return;if(!held&&!aim)moreOpen[0]=false;loudT=setTimeout(flightBlock,held?0:300)}
+const apCode=i=>i>=0?AIR[i].id.replace(/^K/,''):'';
+/* a selected flight appears above everything: a panel that is scrolled down keeps its place */
+function flightBlock(){if(!loaded||!S.open.pR)return;clearTimeout(loudT);const p=$('pR'),c=p.querySelector('details.card'),st=p.scrollTop,y=c.getBoundingClientRect().top;flightBox(true);if(st>0)p.scrollTop+=c.getBoundingClientRect().top-y;flightBox(false)}
+function flightBox(top){const el=$(top?'fblock':'lblock'),more=$(top?'fdet':'ldet');if(top){el.hidden=SEL<0;if(SEL<0){el.innerHTML='';more.hidden=true;more.innerHTML='';return}}
+ let ti=-1,snd='',when='',msg='';
+ if(top){ti=HOVER>=0?HOVER:SEL;const pk=flightPeak(ti);snd=pk?'<b>'+pk.mx+' dBA</b> at its loudest':'Under 30 dBA on the ground';when=TT0[ti]?FMT.format(new Date(TT0[ti]*1000)):''}
+ else if(!FP)msg='Point at the map to see the loudest flight there';
+ else if(!NF)msg='Turn on Noise in Map layers to see the loudest flight here';
+ else{const r=nfCell(FP.lat,FP.lon);if(!r)msg='Outside the region';else if(r.off)msg='Nothing to show here: this region is not loaded';else if(r.mi<0)msg='No modelled flight sound here with these filters';
+  else{const i=r.mi,P=r.mp,s=P.sl[i];ti=P.fl[i];snd='<b>'+r.mx+' dBA</b> at this spot';when=TS.dayLabels[TS.slotDay[s]]+' '+hrs(TS.slotHour[s])+' · '+(F.useA?P.ag[i]*100:P.al[i]*200).toLocaleString()+' ft'}}
+ el.className=top?'sel':'';
+ const head='<div class="fh">'+(top?'Selected flight':'Loudest flight here')+'</div>'+(top?'<button class="x" aria-label="Clear the selected flight"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>':'');
+ if(ti<0){el.innerHTML=head+'<div class="fm">'+msg+'</div>';more.hidden=true;more.innerHTML='';return}
+ const tc=PACKS.types[TTY[ti]]||'',name=PACKS.typeNames[TTY[ti]]||tc||'Unknown type',th=window.QS_THUMBS&&window.QS_THUMBS[tc],o=apCode(TO[ti]),l=apCode(TL[ti]);
+ const pic=th?'<div class="phw"><img class="ph2" alt="" src="'+th[0]+'"><button class="phi" aria-label="Photo credit">i</button></div>':'<div class="ph2">'+(thumbsState===1?'Loading photo...':'No photo yet')+'</div>';
+ el.innerHTML=head+'<div class="fg">'+pic+'<div class="ft"><div class="fn">'+esc(name)+'</div><div class="muted">'+(o&&l?esc(o)+' to '+esc(l):o?'From '+esc(o):l?'To '+esc(l):'Route not determined')+'</div><div>'+snd+'</div><div class="muted">'+when+'</div></div></div><button class="fMore" aria-expanded="'+moreOpen[+top]+'" aria-controls="'+more.id+'">'+(moreOpen[+top]?'Less &#9652;':'More &#9662;')+'</button>';
+ const x=el.querySelector('.x');if(x)x.onclick=()=>select(-1);const pi=el.querySelector('.phi');if(pi)pi.onclick=showPhotoCredits;
+ el.querySelector('.fMore').onclick=()=>{moreOpen[+top]=!moreOpen[+top];flightBlock();el.querySelector('.fMore').focus({preventScroll:true})};
+ more.hidden=!moreOpen[+top];if(moreOpen[+top])flightDetails(ti,more);
+ if(tc&&!window.QS_THUMBS&&thumbsState===0)loadThumbs(flightBlock)}
+function flightDetails(ti,el){
+ const tc=PACKS.types[TTY[ti]]||'',hex=TIC[ti]&&TIC[ti]<=0xFFFFFF?TIC[ti].toString(16).toUpperCase().padStart(6,'0'):'',a=ACFT.get(TIC[ti])||['','','',''],ap=i=>i>=0?AIR[i].id.replace(/^K/,'')+' '+AIR[i].name.replace(/ (International|Regional|Municipal|Memorial|Airport)/g,''):'',o=ap(TO[ti]),l=ap(TL[ti]);
+ const lo=TLO[ti],hi=THI[ti];
+ const row=(k,v)=>'<dt>'+k+'</dt><dd>'+v+'</dd>';
+ const tn=PACKS.typeNoise[TTY[ti]]||[null,'none'],lref=tn[0],KIND={type:'FAA test data for this type',proxy:'FAA data for a similar type',default:'estimate for its class of aircraft',derived:'derived estimate'};
+ let snd='';
+ if(lref==null){snd=row('Reference','<span class="muted">no sound level (type not recorded)</span>')}
+ else{const L=(ft)=>{const r=Math.max(60,ft*0.3048);return Math.round(lref-20*Math.log10(r/120)-3*(r-120)/1000)};
+  snd=row('At 394 ft overhead',Math.round(lref)+' dBA <span class="muted">('+(KIND[tn[1]]||tn[1])+')</span>')+row('Overhead at','500 ft '+L(500)+' · 1,000 ft '+L(1000)+' · 2,000 ft '+L(2000)+' · 5,000 ft '+L(5000)+' dBA')+(tn[2]>0?row('Climbing','up to '+tn[2]+' dB louder <span class="muted">(engines near full power)</span>'):'')}
+ {const pk=flightPeak(ti);snd+=row('Loudest',pk?'<b>'+pk.mx+' dBA</b> on the ground'+(pk.ag>=200?', plane at '+(pk.ag).toLocaleString()+' ft':', close to the airport'):'under 30 dBA on the ground')}
+ const route=(x)=>x?esc(x)+' <span class="muted">(inferred)</span>':'<span class="muted">not determined</span>';
+ const accs=(k,t,inner)=>'<div class="acc'+(S.acc[k]?' open':'')+'" data-acc="'+k+'"><button><span style="font-weight:600">'+t+'</span><span><i class="ch">&#9662;</i></span></button><div class="in">'+inner+'</div></div>';
+ const nf=n=>n.toLocaleString(),EX=PACKS.expo&&PACKS.expo.has&&lref!=null?[TX0[ti],TX1[ti],TX2[ti]]:null;
+ const expo=EX?'<dl>'+PACKS.expo.levels.map((lv,j)=>row('Above '+lv+' dBA','about <b>'+nf(EX[j])+'</b> people')).join('')+'</dl><div class="note">People living in the 2 km squares where this flight reached that modelled level. Population: 2020 U.S. Census'+(PACKS.expo.missing?'. People in '+PACKS.expo.missing.map(sname).join(' and ')+' are not counted yet':' and 2021 Canadian Census')+'.</div>':'<div class="muted">'+(lref==null?'No sound level for this type, so no people count.':'Not available in these data packs.')+'</div>';
+ el.innerHTML='<div style="padding:5px 0"><b>'+esc(PACKS.typeNames[TTY[ti]]||tc||'Unknown type')+'</b><br><span class="muted">'+esc(GROUPS[TG[ti]])+(tc?' &middot; '+esc(tc):'')+'</span>'+(TM[ti]?' <span class="mil">Mil. or gov.</span>':'')+'</div>'
+  +accs('f','Flight','<dl>'+(TT0[ti]?row('Seen',FMT.format(new Date(TT0[ti]*1000))+' to '+FMT.format(new Date(TT1[ti]*1000)).replace(/^[A-Za-z]+ \d+, /,'')):'')+row('From',route(o))+row('To',route(l))+row('Altitude',(lo*100).toLocaleString()+' to '+(hi*100).toLocaleString()+' ft')+'</dl>')
+  +accs('a','Aircraft','<dl>'+row('Registration',esc(a[0]||'not in database'))+row('Aircraft',esc(a[1]||'—')+(a[2]?', '+esc(a[2]):''))+(a[4]?row('Seats',a[4]+' <span class="muted">(FAA registry, for the model)</span>'):'')+row('Owner',esc(a[3]||'—'))+row('Call sign','<span class="muted">not recorded</span>')+(hex?row('Address',hex):'')+'</dl>')
+  +accs('s','Sound','<dl>'+snd+'</dl><div class="note">Modelled estimate: peak level directly overhead, level flight, no terrain or weather.</div>')
+  +accs('x','Exposure',expo);
+ el.querySelectorAll('.acc>button').forEach(b=>b.onclick=()=>{const d=b.parentNode,k=d.dataset.acc;d.classList.toggle('open');S.acc[k]=d.classList.contains('open')?1:0;save()})}
+function showPhotoCredits(){window.open('about.html#photo-credits','_blank')}
+function select(ti){SEL=ti;ovMark();if(ti>=0)hint(false);if(ti>=0&&!S.open.pR)setPanel('pR',true);else flightBlock();drawSoon()}
+/* ---------- pointer, zoom, pan ---------- */
+let down=null;
+function hoverIntent(e){if(!S.lines||!S.sel)return;clearTimeout(hoverTimer);const r=cv.getBoundingClientRect(),cx=(e.clientX-r.left)*dpr,cy=(e.clientY-r.top)*dpr;
+ if(PICK&&pickDone){const h=pickAt(cx,cy);if(h!==HOVER){HOVER=h;cv.style.cursor=h>=0?'pointer':'crosshair';if(SEL>=0)flightBlock();drawSoon()}return}
+ hoverTimer=setTimeout(()=>{pickStart()},180)}
+/* Touch: one finger drags and taps, two fingers pinch to zoom and pan together, a double tap zooms in 2x, a two-finger tap zooms out 2x.
+   Mouse: a double-click zooms in 2x, Shift + double-click out (2026-12-22). */
+const PTS=new Map();let pinch=null,lastTap=null,twoTap=null;
+function cvPt(x,y){const r=cv.getBoundingClientRect();return[(x-r.left)*dpr,(y-r.top)*dpr]}
+/* deepest zoom, as a multiple of the whole-region view: about 6 km across a laptop screen (was 60, about 22 km) */
+const ZMAX=240;
+function zoomAt(f,from,to){const ns=Math.max(base*0.8,Math.min(base*ZMAX,sc*f)),k=ns/sc;ox=to[0]-(from[0]-ox)*k;oy=to[1]-(from[1]-oy)*k;sc=ns;drawSoon();later()}
+function twoFingers(){const[a,b]=[...PTS.values()];return{d:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),m:cvPt((a[0]+b[0])/2,(a[1]+b[1])/2)}}
+cv.addEventListener('pointerdown',e=>{aimMode(e.pointerType!=='mouse');if(e.pointerType==='mouse')PTS.clear();stopSlide();holdRedraw();PTS.set(e.pointerId,[e.clientX,e.clientY]);cv.setPointerCapture(e.pointerId);
+ if(PTS.size===1){drag=[e.clientX,e.clientY];down=[e.clientX,e.clientY];cv.style.cursor='grabbing'}else{drag=null;down=null;lastTap=null;pinch=twoFingers();twoTap=PTS.size===2?{t:performance.now(),...pinch}:null}});
+/* a two-finger tap: both fingers down and up again quickly, hardly moving */
+function twoTapEnd(){const p=twoTap;twoTap=null;if(!p||PTS.size!==2||performance.now()-p.t>300)return;const n=twoFingers();
+ if(Math.abs(n.d-p.d)<25&&Math.hypot(n.m[0]-p.m[0],n.m[1]-p.m[1])<25*dpr)zoomAt(.5,n.m,n.m)}
+/* A finger lifted or the touch was interrupted: with one finger left, carry on as a drag from where it is (never as a tap). */
+function dropPointer(e){if(!PTS.delete(e.pointerId))return false;pinch=PTS.size>1?twoFingers():null;if(PTS.size===1){drag=[...PTS.values()][0].slice();down=null}if(!PTS.size)settle();return PTS.size>0}
+function cancelPointer(e){if(!dropPointer(e)&&!PTS.size){drag=null;down=null;cv.style.cursor='crosshair'}}
+cv.addEventListener('pointercancel',cancelPointer);cv.addEventListener('lostpointercapture',e=>{if(PTS.has(e.pointerId))cancelPointer(e)});
+function doubleTap(e){const t=performance.now(),p=lastTap,mouse=e.pointerType==='mouse';
+ if(p&&p.mouse===mouse&&t-p.t<(mouse?400:320)&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<(mouse?6:30)){lastTap=null;const m=cvPt(e.clientX,e.clientY);if(mouse)undoClick(p);zoomAt(mouse&&e.shiftKey?.5:2,m,m);return true}
+ lastTap={t,x:e.clientX,y:e.clientY,mouse,sel:SEL,held,fp:FP&&{lon:FP.lon,lat:FP.lat}};return false}
+/* the first click of a double-click held a spot or picked a flight: put both back, so a double-click only zooms */
+function undoClick(p){if(SEL!==p.sel)select(p.sel);if(held!==p.held){FP=p.fp;setHeld(p.held)}}
+cv.addEventListener('mousedown',e=>{if(e.detail>1)e.preventDefault()});   /* a (Shift +) double-click selects no text on the page */
+cv.addEventListener('pointerup',e=>{if(PTS.size===2&&PTS.has(e.pointerId))twoTapEnd();if(dropPointer(e))return;drag=null;cv.style.cursor='crosshair';if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<(e.pointerType==='mouse'?4:10)){if(doubleTap(e)){down=null;return}const r=cv.getBoundingClientRect();if(S.sel&&S.lines)pickStart();const hit=(S.sel&&S.lines)?pickAt((e.clientX-r.left)*dpr,(e.clientY-r.top)*dpr):-1;
+  if(hit>=0){select(hit===SEL?-1:hit);down=null;return}if(SEL>=0){select(-1);down=null;return}if(S.sel&&S.lines){down=null;return}if(e.pointerType==='mouse')setHeld(!held,e);else if(S.open.pR)tapTo(e)}down=null});
+/* mouse: a click holds the spot, so the pointer can leave the map (to reach Stats) without changing it; the next click lets go */
+function setHeld(on,e){if(e&&loaded)spotFrom(e);held=on;spotHelp();updateFocus();dayCardUpdate();drawSoon()}
+/* touch: a tap slides the tapped spot under the crosshair, once it is clear that it is not a double tap */
+let tapT=0,slideJob=0;
+function stopSlide(){clearTimeout(tapT);cancelAnimationFrame(slideJob);tapT=slideJob=0}
+function tapTo(e){if(!loaded)return;const[px,py]=cvPt(e.clientX,e.clientY),m=inv(px,py);stopSlide();tapT=setTimeout(()=>slideTo(m),330)}
+function slideTo(m){stopRedraw();const[mx,my]=midPx(),x0=ox,y0=oy,x1=mx-m[0]*sc,y1=my-m[1]*sc,t0=performance.now(),ms=matchMedia('(prefers-reduced-motion:reduce)').matches?1:220;
+ const step=()=>{const k=Math.min(1,(performance.now()-t0)/ms),f=1-(1-k)*(1-k);ox=x0+(x1-x0)*f;oy=y0+(y1-y0)*f;draw();if(k<1)slideJob=requestAnimationFrame(step);else{slideJob=0;later()}};slideJob=requestAnimationFrame(step)}
+/* centre the map on a spot (zooming in to at least town level): under the crosshair on touch screens, held for the statistics with a mouse */
+function goTo(c){if(!loaded)return;stopSlide();const m=proj(c.lon,c.lat);if(sc<base*6){sc=base*6}const[mx,my]=midPx();ox=mx-m[0]*sc;oy=my-m[1]*sc;FP={lon:c.lon,lat:c.lat};draw();later();if(aim)aimNow();else setHeld(true)}
+function spotFrom(e){const r=cv.getBoundingClientRect(),m=inv((e.clientX-r.left)*dpr,(e.clientY-r.top)*dpr);FP={lon:m[0]/KX,lat:-m[1]}}
+function moveFocus(e){if(!loaded)return;spotFrom(e);updateFocus();dcSoon()}
+let dcT=0;function dcSoon(){if(dcT)return;dcT=requestAnimationFrame(()=>{dcT=0;dayCardUpdate()})}
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')aimMode(false);if(PTS.has(e.pointerId))PTS.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pinch){if(PTS.has(e.pointerId)){const n=twoFingers();zoomAt(n.d/pinch.d,pinch.m,n.m);pinch=n}return}
+ if(drag){ox+=(e.clientX-drag[0])*dpr;oy+=(e.clientY-drag[1])*dpr;drag=[e.clientX,e.clientY];drawSoon();later();return}hoverIntent(e);if(held||aim)return;moveFocus(e)});
+/* leaving the map (for example to reach the flight block) puts the block back on the clicked flight */
+cv.addEventListener('pointerleave',()=>{if(HOVER>=0){HOVER=-1;cv.style.cursor='crosshair';if(SEL>=0)flightBlock();drawSoon()}});
+cv.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(-e.deltaY*0.0015),r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*dpr,my=(e.clientY-r.top)*dpr;
+ const ns=Math.max(base*0.8,Math.min(base*ZMAX,sc*f)),k=ns/sc;ox=mx-(mx-ox)*k;oy=my-(my-oy)*k;sc=ns;drawSoon();later()},{passive:false});
+/* the zoom buttons and My location work around the crosshair when there is one */
+const midPx=()=>aim?aimAt().map(v=>v*dpr):[cv.width/2,cv.height/2];
+function zoomBy(f){const ns=Math.max(base*0.8,Math.min(base*ZMAX,sc*f)),k=ns/sc,[mx,my]=midPx();ox=mx-(mx-ox)*k;oy=my-(my-oy)*k;sc=ns;drawSoon();later()}
+document.querySelectorAll('#nav [data-z]').forEach(b=>b.onclick=()=>zoomBy(b.dataset.z>0?1.6:1/1.6));
+function panBy(dx,dy){ox+=dx*cv.width*.25;oy+=dy*cv.height*.25;drawSoon();later()}
+document.querySelectorAll('#nav [data-p]').forEach(b=>b.onclick=()=>{const[dx,dy]=b.dataset.p.split(',').map(Number);panBy(dx,dy)});
+new ResizeObserver(()=>{resizeKeep();aimKeep();sview=null;if(loaded)renderScene();else draw()}).observe($('mapArea'));
+addEventListener('resize',()=>{layoutPanels();strip()});
+/* phones: opening a card makes the sheet taller, so the zoom buttons move up with it */
+{const ro=new ResizeObserver(()=>{if(phone())layoutPanels()});PANELS.forEach(id=>ro.observe($(id)))}
+/* ---------- start ---------- */
+async function boot(){const mb=Uint8Array.from(atob(STATES.b64),c=>c.charCodeAt(0));STMASK=new Uint8Array(await new Response(new Blob([mb]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());AIR.forEach(a=>a.sk=stateAt(a.lon,a.lat));
+ build();markStates();syncControls();layoutPanels();fit();draw();
+  flightArrays(0);
+  {let tt=0,qq=0,pp=0;STATES.order.forEach((c,k)=>{const i=PACKS.states[c];if(S.states[k]&&i){tt+=i.nt;qq+=i.nq;pp+=i.np}});ensureCap(tt,qq,pp)}
+  await loadWanted();markStates();
+ loaded=true;$('status').remove();if(S.states.some(Boolean))fitStates();buildAirList();staticCounts();applyFilters();
+ if(wantNF())await nfLoad();
+ roadsLoad();landLoad();
+ applyFilters();nfCompute();qtCompute();syncControls();dayCardUpdate();updateFocus();flightBlock();memShow();renderScene()}
+boot();
+</script></body></html>
